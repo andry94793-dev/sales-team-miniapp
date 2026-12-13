@@ -53,7 +53,7 @@ const screens = {
       </div>
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
-      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
+      <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
       <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     bindGo(el);
   },
@@ -340,6 +340,37 @@ const screens = {
     });
   },
 
+  // Вход в Musketeer team по паролю (запоминается на этом телефоне)
+  async muskLock(el) {
+    const saved = localStorage.getItem('muskToken');
+    if (saved) {
+      el.innerHTML = '<div class="card">Проверка доступа…</div>';
+      const r = await api('/api/unlock', { token: saved });
+      if (r.ok) { stack.pop(); return go('musketeer'); }
+      localStorage.removeItem('muskToken');
+    }
+    el.innerHTML = `
+      <div class="success" style="padding:24px 10px 10px"><img src="img/icon-musketeer.png" alt="" style="width:120px;border-radius:20px">
+      <h2 style="margin-top:14px">Musketeer team</h2><p class="sub">Раздел защищён паролем</p></div>
+      <div class="card"><div class="field" style="margin:0"><label>Пароль</label>
+        <input id="mPass" type="password" autocomplete="current-password" placeholder="Введите пароль"></div></div>
+      <button class="btn" id="mGo">Войти</button>`;
+    const inp = el.querySelector('#mPass'), btn = el.querySelector('#mGo');
+    const submit = async () => {
+      if (!inp.value.trim()) return toast('Введите пароль');
+      btn.disabled = true;
+      const r = await api('/api/unlock', { password: inp.value });
+      btn.disabled = false;
+      if (!r.ok) { tg?.HapticFeedback?.notificationOccurred('error'); inp.value = ''; return toast(r.error || 'Неверный пароль'); }
+      localStorage.setItem('muskToken', r.token);
+      tg?.HapticFeedback?.notificationOccurred('success');
+      stack.pop(); go('musketeer');
+    };
+    btn.onclick = submit;
+    inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
+    setTimeout(() => inp.focus(), 300);
+  },
+
   musketeer(el) {
     el.innerHTML = `
       <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
@@ -421,6 +452,14 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 }
 
 // ---------- помощники ----------
+async function api(path, body) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg?.initData || '', ...body }) });
+    return await r.json();
+  } catch { return { ok: false, error: 'Нет связи с сервером' }; }
+}
+
 function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
 function ruDate(d) { const [y, m, dd] = String(d).split('-'); return `${dd}.${m}.${y}`; }
 
@@ -436,6 +475,7 @@ async function submitReport(report, files) {
   const fd = new FormData();
   fd.append('initData', tg?.initData || '');
   fd.append('report', JSON.stringify(report));
+  fd.append('sectionToken', localStorage.getItem('muskToken') || '');
   for (const { file, label } of files) {
     fd.append('files', await shrink(file), file.name);
     fd.append('fileLabels', label);
