@@ -3,5 +3,5 @@
   command = "echo 'no build needed'"
 
 [functions]
+  # exceljs вшивается прямо в функцию, чтобы не зависеть от node_modules на сервере
   node_bundler = "esbuild"
-  external_node_modules = ["exceljs"]
