@@ -9,6 +9,16 @@ window.APP_CONFIG = {
     { id: 'm3', name: 'Branded Medium', icon: '❄️', img: 'img/fridge-3.webp' },
   ],
 
+  // Модели холодильников для Visibility в разделе Musketeer team.
+  // Чтобы добавить фото: положите файл в public/img и допишите img: 'img/имя.webp'
+  musketeerFridgeModels: [
+    { id: 'k1', name: '360 Branded Small', icon: '🧊' },
+    { id: 'k2', name: '360 Branded Medium', icon: '❄️' },
+    { id: 'k3', name: 'Shelf Cooler', icon: '🥤' },
+    { id: 'k4', name: 'BBC', icon: '🧊' },
+    { id: 'k5', name: 'Vertical BBC', icon: '🗄️' },
+  ],
+
   // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».
   // Названия полей должны совпадать с VISIBILITY_CELLS в server.js.
   visibilityFields: [

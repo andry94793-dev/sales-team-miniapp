@@ -36,7 +36,7 @@ const screens = {
       </div>
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
-      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Скоро</span></div></button>`;
+      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>`;
     bindGo(el);
   },
 
@@ -48,18 +48,20 @@ const screens = {
     bindGo(el);
   },
 
-  fridges(el) {
+  fridges(el, { team = 'vip' } = {}) {
     el.innerHTML = `<h2>🧊 Visibility</h2><p class="sub">Выберите модель холодильника</p><div class="grid"></div>`;
     const grid = el.querySelector('.grid');
-    C.fridgeModels.forEach(m => grid.appendChild(tile(m, () => go('visForm', { model: m }))));
+    const models = team === 'musk' ? C.musketeerFridgeModels : C.fridgeModels;
+    models.forEach(m => grid.appendChild(tile(m, () => go('visForm', { model: m, team }))));
   },
 
-  visForm(el, { model }) {
+  visForm(el, { model, team = 'vip' }) {
+    const section = team === 'musk' ? '⚔️ MUSKETEER TEAM' : '👑 VIP PROGRAMM';
     formScreen(el, {
       title: '📝 Запрос на POS оборудование', chip: `${model.icon} ${model.name}`,
       fields: C.visibilityFields,
       uploads: [{ label: 'Фото гувохнома', hint: 'Сфотографируйте документ (можно несколько фото)', accept: 'image/*', required: true, multiple: true }],
-      report: { title: '👑 VIP PROGRAMM · Visibility · Запрос на POS оборудование', doc: 'visibility', fields: { 'Модель холодильника': model.name } },
+      report: { title: `${section} · Visibility · Запрос на POS оборудование`, doc: 'visibility', fields: { 'Модель холодильника': model.name } },
     });
   },
 
@@ -83,9 +85,9 @@ const screens = {
 
   musketeer(el) {
     el.innerHTML = `
-      <div class="success"><img src="img/icon-musketeer.png" alt="" style="width:160px;border-radius:20px">
-      <h2 style="margin-top:16px">Musketeer team</h2>
-      <p class="sub">Раздел в разработке. Скоро здесь появятся новые возможности.</p></div>`;
+      <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
+      <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>`;
+    el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
   },
 
   success(el, { reportId }) {
