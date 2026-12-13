@@ -15,11 +15,12 @@ window.APP_CONFIG = {
     { id: 'm1', name: 'Baby Cooler 2020', icon: '🧊', img: 'img/fridge-1.webp' },
     { id: 'm2', name: 'Branded Small', icon: '🥤', img: 'img/fridge-2.webp' },
     { id: 'm3', name: 'Branded Medium', icon: '❄️', img: 'img/fridge-3.webp' },
-    { id: 'k1', name: '360 Branded Small', icon: '🧊' },
-    { id: 'k2', name: '360 Branded Medium', icon: '❄️' },
-    { id: 'k3', name: 'Shelf Cooler', icon: '🥤' },
-    { id: 'k4', name: 'BBC', icon: '🧊' },
-    { id: 'k5', name: 'Vertical BBC', icon: '🗄️' },
+    { id: 'k1', name: '360 Branded Cooler Small', icon: '🧊', img: 'img/musk-360-small.webp' },
+    { id: 'k2', name: '360 Branded Cooler Medium', icon: '❄️', img: 'img/musk-360-medium.webp' },
+    { id: 'k3', name: 'Shelf Cooler', icon: '🥤', img: 'img/musk-shelf.webp' },
+    { id: 'k4', name: 'BBC', icon: '🧊', img: 'img/musk-bbc.webp' },
+    { id: 'k5', name: 'Vertical BBC', icon: '🗄️', img: 'img/musk-vertical-bbc.webp' },
+    { id: 'k6', name: 'Big Gastro Cooler', icon: '🧊', img: 'img/musk-big-gastro.webp' },
   ],
 
   // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».
