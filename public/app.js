@@ -5,7 +5,23 @@ const stack = [];
 
 tg?.ready();
 tg?.expand();
-tg?.setHeaderColor?.('secondary_bg_color');
+try { tg?.setHeaderColor?.('#0b1f4d'); tg?.setBackgroundColor?.('#0b1f4d'); } catch {}
+
+// Немного снега на фоне
+(function snow() {
+  const box = document.getElementById('snow');
+  if (!box) return;
+  for (let i = 0; i < 22; i++) {
+    const f = document.createElement('i');
+    f.textContent = Math.random() < 0.7 ? '❄' : '✦';
+    f.style.left = Math.random() * 100 + 'vw';
+    f.style.fontSize = 8 + Math.random() * 10 + 'px';
+    f.style.animationDuration = 9 + Math.random() * 10 + 's';
+    f.style.animationDelay = -Math.random() * 18 + 's';
+    f.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px');
+    box.appendChild(f);
+  }
+})();
 tg?.BackButton.onClick(back);
 
 const user = tg?.initDataUnsafe?.user;
@@ -33,6 +49,7 @@ const screens = {
         <div class="hello">${user ? 'Привет, ' + esc(user.first_name) + ' 👋' : 'Добро пожаловать 👋'}</div>
         <h1>${esc(C.companyName)}</h1>
         <div class="hello">Отмечайте выполненную работу в пару касаний</div>
+        <div class="ny">🎄 С наступающим Новым годом!</div>
       </div>
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>

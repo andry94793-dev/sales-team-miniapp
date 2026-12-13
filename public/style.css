@@ -11,7 +11,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; background: var(--tg-theme-secondary-bg-color, var(--bg)); color: var(--text);
+  margin: 0; background: #0b1f4d; color: var(--text); min-height: 100vh;
   font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
 }
@@ -110,3 +110,35 @@ textarea { min-height: 80px; resize: vertical; }
 
 .tile.cover-tile { border: 0; padding: 0; min-height: 0; overflow: hidden; aspect-ratio: 26 / 22; background: #111; }
 .tile .cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---------- фон: сине-серебряный, логотип и немного Нового года ---------- */
+.bg {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255,255,255,.18), transparent 60%),
+    linear-gradient(165deg, #0b1f4d 0%, #173a8c 40%, #5f7aa8 72%, #c9d3e0 100%);
+}
+.bg::after {
+  content: ''; position: absolute; left: 50%; top: 55%; width: 86vw; max-width: 520px; aspect-ratio: 700 / 618;
+  transform: translate(-50%, -50%); background: url(img/bg-logo.png) center / contain no-repeat; opacity: .09;
+}
+.snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.snow i {
+  position: absolute; top: -20px; color: #fff; font-style: normal; opacity: .55;
+  animation: fall linear infinite; text-shadow: 0 0 6px rgba(255,255,255,.6);
+}
+@keyframes fall { to { transform: translate3d(var(--dx, 20px), 105vh, 0) rotate(240deg); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+
+/* текст прямо на фоне — светлый */
+.screen > h2, .screen > .sub, .success h2, .success .sub { color: #fff; }
+.screen > .sub, .success .sub { opacity: .8; }
+.chip { background: rgba(255,255,255,.9); color: #14171f; }
+.hero {
+  background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
+  border: 1px solid rgba(255,255,255,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+}
+.hero .ny { display: inline-block; margin-top: 10px; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); }
+.row, .card, .upload, .tile { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
