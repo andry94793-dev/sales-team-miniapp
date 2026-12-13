@@ -149,3 +149,5 @@ textarea { min-height: 80px; resize: vertical; }
 .qty input { text-align: center; font-size: 20px; font-weight: 600; }
 .qbtn { width: 52px; height: 48px; flex: none; border: 0; border-radius: 12px; font-size: 24px;
   background: var(--tg-theme-secondary-bg-color, #eef1f7); color: var(--text); cursor: pointer; }
+
+.row .ico img { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: #fff; display: block; }

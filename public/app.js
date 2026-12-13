@@ -61,7 +61,7 @@ const screens = {
     el.innerHTML = `
       <h2>👑 VIP PROGRAMM</h2><p class="sub">Выберите вид работы</p>
       <button class="row" data-go="fridges"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
-      <button class="row" disabled><span class="ico">➕</span><span class="t">Новые разделы<small>Появятся позже</small></span><span class="badge">скоро</span></button>`;
+      <button class="row" data-go="goToPoint"><span class="ico"><img src="img/icon-gotopoint.webp" alt=""></span><span class="t">Go to Point<small>Раздел в разработке</small></span><span class="arr">›</span></button>`;
     bindGo(el);
   },
 
@@ -80,6 +80,13 @@ const screens = {
       uploads: [{ label: 'Фото гувохнома', hint: 'Сфотографируйте документ (можно несколько фото)', accept: 'image/*', required: true, multiple: true }],
       report: { title: `${section} · Visibility · Запрос на POS оборудование`, doc: 'visibility', fields: { 'Модель холодильника': model.name } },
     });
+  },
+
+  goToPoint(el) {
+    el.innerHTML = `
+      <div class="success"><img src="img/icon-gotopoint.webp" alt="" style="width:110px;border-radius:24px;background:#fff">
+      <h2 style="margin-top:16px">Go to Point</h2>
+      <p class="sub">Раздел в разработке. Скоро здесь появятся новые возможности.</p></div>`;
   },
 
   posm(el) {
