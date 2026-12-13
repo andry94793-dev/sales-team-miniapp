@@ -12,6 +12,9 @@ window.APP_CONFIG = {
   // Модели холодильников для Visibility в разделе Musketeer team.
   // Чтобы добавить фото: положите файл в public/img и допишите img: 'img/имя.webp'
   musketeerFridgeModels: [
+    { id: 'm1', name: 'Baby Cooler 2020', icon: '🧊', img: 'img/fridge-1.webp' },
+    { id: 'm2', name: 'Branded Small', icon: '🥤', img: 'img/fridge-2.webp' },
+    { id: 'm3', name: 'Branded Medium', icon: '❄️', img: 'img/fridge-3.webp' },
     { id: 'k1', name: '360 Branded Small', icon: '🧊' },
     { id: 'k2', name: '360 Branded Medium', icon: '❄️' },
     { id: 'k3', name: 'Shelf Cooler', icon: '🥤' },
