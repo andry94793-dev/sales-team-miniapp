@@ -53,7 +53,8 @@ const screens = {
       </div>
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
-      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>`;
+      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
+      <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     bindGo(el);
   },
 
@@ -272,6 +273,18 @@ const screens = {
         toast(e.message); btn.disabled = false; btn.textContent = 'Отметить: точка проверена';
       }
     };
+  },
+
+  cocktails(el) {
+    const pages = Array.from({ length: 7 }, (_, i) => `cocktail/page-${i + 1}.webp`);
+    el.innerHTML = `<h2>🍹 Cocktail Book 2026</h2>
+      <p class="sub">Нажмите на страницу, чтобы открыть её крупно</p>
+      <div class="book">${pages.map(p => `<img src="${p}" alt="" loading="lazy" data-src="${p}">`).join('')}</div>
+      <button class="btn" id="pdf">📄 Открыть PDF целиком</button>`;
+    const abs = p => new URL(p, location.href).href;
+    const open = url => (tg?.openLink ? tg.openLink(url) : window.open(url, '_blank'));
+    el.querySelectorAll('.book img').forEach(i => i.onclick = () => open(abs(i.dataset.src)));
+    el.querySelector('#pdf').onclick = () => open(abs('cocktail/cocktail-book-2026.pdf'));
   },
 
   posm(el) {
