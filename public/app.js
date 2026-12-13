@@ -73,7 +73,7 @@ const screens = {
 
   posmForm(el, { material }) {
     formScreen(el, {
-      title: '📢 Отчёт POSM', chip: `${material.icon} ${material.name}`,
+      title: '📢 Отчёт POSM', chip: material.name,
       fields: C.posmFields,
       uploads: [
         { label: 'Фото торговой точки', hint: 'Вывеска или вход', accept: 'image/*', required: true },
@@ -179,10 +179,13 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 // ---------- помощники ----------
 function tile(item, onClick) {
   const b = document.createElement('button'); b.className = 'tile';
-  b.innerHTML = item.img
+  b.innerHTML = item.cover
+    ? `<img class="cover" src="${item.img}" alt="${esc(item.name)}" loading="lazy">`
+    : item.img
     ? `<img class="photo" src="${item.img}" alt="" loading="lazy"><span>${esc(item.name)}</span>`
     : `<span class="ico">${item.icon}</span><span>${esc(item.name)}</span>`;
-  if (item.img) b.classList.add('with-photo');
+  if (item.cover) b.classList.add('cover-tile');
+  else if (item.img) b.classList.add('with-photo');
   b.onclick = () => { tg?.HapticFeedback?.impactOccurred('light'); onClick(); };
   return b;
 }

@@ -36,12 +36,12 @@ window.APP_CONFIG = {
 
   // Материалы POSM
   posmMaterials: [
-    { id: 'p1', name: 'Воблер', icon: '🏷️' },
-    { id: 'p2', name: 'Шелфтокер', icon: '📏' },
-    { id: 'p3', name: 'Плакат / постер', icon: '🖼️' },
-    { id: 'p4', name: 'Стикер на дверь', icon: '🚪' },
-    { id: 'p5', name: 'Стойка / диспенсер', icon: '🗄️' },
-    { id: 'p6', name: 'Другое', icon: '✨' },
+    { id: 'p1', name: 'Multiserving Tool', icon: '🍾', img: 'img/posm-multiserving-tool.webp', cover: true },
+    { id: 'p2', name: 'Consumption Activation Platform', icon: '📱', img: 'img/posm-consumption-activation-platform.webp', cover: true },
+    { id: 'p3', name: 'Digital Poster', icon: '🖼️', img: 'img/posm-digital-poster.webp', cover: true },
+    { id: 'p4', name: 'Off Premise POS', icon: '🧊', img: 'img/posm-off-premise-pos.webp', cover: true },
+    { id: 'p5', name: 'Visibility Items', icon: '✨', img: 'img/posm-visibility-items.webp', cover: true },
+    { id: 'p6', name: 'Functional Hardware', icon: '🥤', img: 'img/posm-functional-hardware.webp', cover: true },
   ],
 
   // Поля анкеты POSM
