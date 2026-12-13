@@ -4,9 +4,9 @@ window.APP_CONFIG = {
 
   // Модели холодильников для Visibility (попадают в «Тип запрашиваемого оборудования»)
   fridgeModels: [
-    { id: 'm1', name: 'Baby Cooler 2020', icon: '🧊' },
-    { id: 'm2', name: 'Branded Small', icon: '🥤' },
-    { id: 'm3', name: 'Branded Medium', icon: '❄️' },
+    { id: 'm1', name: 'Baby Cooler 2020', icon: '🧊', img: 'img/fridge-1.webp' },
+    { id: 'm2', name: 'Branded Small', icon: '🥤', img: 'img/fridge-2.webp' },
+    { id: 'm3', name: 'Branded Medium', icon: '❄️', img: 'img/fridge-3.webp' },
   ],
 
   // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».

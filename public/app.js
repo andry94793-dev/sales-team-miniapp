@@ -50,33 +50,15 @@ const screens = {
   fridges(el) {
     el.innerHTML = `<h2>🧊 Visibility</h2><p class="sub">Выберите модель холодильника</p><div class="grid"></div>`;
     const grid = el.querySelector('.grid');
-    C.fridgeModels.forEach(m => grid.appendChild(tile(m, () => go('visChoice', { model: m }))));
-  },
-
-  visChoice(el, { model }) {
-    el.innerHTML = `
-      <h2>Visibility</h2><div class="chip">${model.icon} ${esc(model.name)}</div>
-      <p class="sub">Что хотите отправить?</p>
-      <button class="row" id="a"><span class="ico">📝</span><span class="t">Заполнить анкету<small>Бланк запроса на POS оборудование (Excel)</small></span><span class="arr">›</span></button>
-      <button class="row" id="b"><span class="ico">📄</span><span class="t">Прикрепить гувохнома<small>Фото или PDF документа</small></span><span class="arr">›</span></button>`;
-    el.querySelector('#a').onclick = () => go('visForm', { model });
-    el.querySelector('#b').onclick = () => go('visCert', { model });
+    C.fridgeModels.forEach(m => grid.appendChild(tile(m, () => go('visForm', { model: m }))));
   },
 
   visForm(el, { model }) {
     formScreen(el, {
-      title: '📝 Анкета Visibility', chip: `${model.icon} ${model.name}`,
-      fields: C.visibilityFields, uploads: [],
+      title: '📝 Запрос на POS оборудование', chip: `${model.icon} ${model.name}`,
+      fields: C.visibilityFields,
+      uploads: [{ label: 'Фото гувохнома', hint: 'Сфотографируйте документ (можно несколько фото)', accept: 'image/*', required: true, multiple: true }],
       report: { title: '👑 VIP PROGRAMM · Visibility · Запрос на POS оборудование', doc: 'visibility', fields: { 'Модель холодильника': model.name } },
-    });
-  },
-
-  visCert(el, { model }) {
-    formScreen(el, {
-      title: '📄 Гувохнома', chip: `${model.icon} ${model.name}`,
-      fields: C.visibilityFields.filter(f => ['Название точки', 'Юридическое название'].includes(f.key)),
-      uploads: [{ label: 'Гувохнома', hint: 'Фото или PDF', accept: 'image/*,application/pdf', required: true, multiple: true }],
-      report: { title: '👑 VIP PROGRAMM · Visibility · Гувохнома', fields: { 'Модель холодильника': model.name } },
     });
   },
 
@@ -187,7 +169,10 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 // ---------- помощники ----------
 function tile(item, onClick) {
   const b = document.createElement('button'); b.className = 'tile';
-  b.innerHTML = `<span class="ico">${item.icon}</span><span>${esc(item.name)}</span>`;
+  b.innerHTML = item.img
+    ? `<img class="photo" src="${item.img}" alt="" loading="lazy"><span>${esc(item.name)}</span>`
+    : `<span class="ico">${item.icon}</span><span>${esc(item.name)}</span>`;
+  if (item.img) b.classList.add('with-photo');
   b.onclick = () => { tg?.HapticFeedback?.impactOccurred('light'); onClick(); };
   return b;
 }

@@ -100,3 +100,7 @@ textarea { min-height: 80px; resize: vertical; }
   opacity: 0; transform: translateY(20px); transition: .25s; pointer-events: none; z-index: 10;
 }
 .toast.show { opacity: 1; transform: none; }
+
+.tile.with-photo { padding: 10px 10px 14px; background: #fff; }
+.tile .photo { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; margin-bottom: 8px; border-radius: 12px; }
+.tile.with-photo span { color: #14171f; }
