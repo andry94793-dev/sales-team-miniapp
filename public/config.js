@@ -23,6 +23,14 @@ window.APP_CONFIG = {
     { id: 'k6', name: 'Big Gastro Cooler', icon: '🧊', img: 'img/musk-big-gastro.webp' },
   ],
 
+  // Go to Point: запросы со скидками (сумма скидок показывается внизу)
+  goToPointOffers: [
+    { id: 'key3', name: 'KEY3', discount: 2, img: 'img/gtp-key3.webp', confirm: 'Утвердить добавление KEY3 со скидкой −2%?' },
+    { id: 'fridge', name: 'Запрос на установку холодильника', discount: 2, img: 'img/musk-big-gastro.webp' },
+    { id: 'posm', name: 'Запрос на установку POSM', discount: 2, img: 'img/icon-posm.png' },
+    { id: 'combo', name: 'Запрос на комбо предложение или коктейли', discount: 4, img: 'img/gtp-combo.webp' },
+  ],
+
   // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».
   // Названия полей должны совпадать с VISIBILITY_CELLS в server.js.
   visibilityFields: [

@@ -61,7 +61,7 @@ const screens = {
     el.innerHTML = `
       <h2>👑 VIP PROGRAMM</h2><p class="sub">Выберите вид работы</p>
       <button class="row" data-go="fridges"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
-      <button class="row" data-go="goToPoint"><span class="ico"><img src="img/icon-gotopoint.webp" alt=""></span><span class="t">Go to Point<small>Раздел в разработке</small></span><span class="arr">›</span></button>`;
+      <button class="row" data-go="goToPoint"><span class="ico"><img src="img/icon-gotopoint.webp" alt=""></span><span class="t">Go to Point<small>Данные точки, локация и скидки</small></span><span class="arr">›</span></button>`;
     bindGo(el);
   },
 
@@ -84,9 +84,85 @@ const screens = {
 
   goToPoint(el) {
     el.innerHTML = `
-      <div class="success"><img src="img/icon-gotopoint.webp" alt="" style="width:110px;border-radius:24px;background:#fff">
-      <h2 style="margin-top:16px">Go to Point</h2>
-      <p class="sub">Раздел в разработке. Скоро здесь появятся новые возможности.</p></div>`;
+      <h2>📍 Go to Point</h2><p class="sub">Заполните данные точки и выберите запросы</p>
+      <div class="card">
+        <div class="field"><label>Название точки <span class="req">*</span></label><input id="gName" placeholder="Например, LEMONFIT MIROBAD"></div>
+        <div class="field"><label>Юридическое название <span class="req">*</span></label><input id="gLegal" placeholder="ИП или ООО"></div>
+        <div class="field" style="margin:0"><label>Гео данные <span class="req">*</span></label>
+          <button class="geo-btn" id="gGeo">📍 Отправить локацию точки</button>
+          <div class="geo-info" id="gGeoInfo" hidden></div>
+        </div>
+      </div>
+      <p class="sub" style="margin:18px 0 10px">Запросы и скидки</p>
+      <div class="offers"></div>
+      <div class="total" id="gTotal">Итоговая скидка: <b>0%</b></div>
+      <button class="btn" id="gSend">Отправить</button>`;
+
+    let geo = null;
+    const chosen = new Set();
+    const info = el.querySelector('#gGeoInfo');
+    const geoBtn = el.querySelector('#gGeo');
+    geoBtn.onclick = async () => {
+      geoBtn.disabled = true; geoBtn.textContent = 'Определяем местоположение…';
+      try {
+        geo = await getLocation();
+        info.hidden = false;
+        const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
+        info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`;
+        geoBtn.textContent = '📍 Обновить локацию';
+        tg?.HapticFeedback?.notificationOccurred('success');
+      } catch (e) {
+        toast(e.message);
+        geoBtn.textContent = '📍 Отправить локацию точки';
+      }
+      geoBtn.disabled = false;
+    };
+
+    const totalEl = el.querySelector('#gTotal b');
+    const updateTotal = () => {
+      const sum = C.goToPointOffers.filter(o => chosen.has(o.id)).reduce((a, o) => a + o.discount, 0);
+      totalEl.textContent = sum ? `−${sum}%` : '0%';
+    };
+    const box = el.querySelector('.offers');
+    C.goToPointOffers.forEach(o => {
+      const c = document.createElement('button');
+      c.className = 'offer';
+      c.innerHTML = `<div class="pic"><img src="${o.img}" alt=""></div>
+        <div class="t">${esc(o.name)}</div><div class="disc">−${o.discount}%</div><div class="check">✓</div>`;
+      c.onclick = async () => {
+        if (chosen.has(o.id)) { chosen.delete(o.id); c.classList.remove('on'); updateTotal(); return; }
+        if (o.confirm && !(await confirmDialog(o.confirm))) return;
+        chosen.add(o.id); c.classList.add('on'); updateTotal();
+        tg?.HapticFeedback?.impactOccurred('light');
+      };
+      box.appendChild(c);
+    });
+
+    const btn = el.querySelector('#gSend');
+    btn.onclick = async () => {
+      const name = el.querySelector('#gName').value.trim();
+      const legal = el.querySelector('#gLegal').value.trim();
+      if (!name) return toast('Заполните поле «Название точки»');
+      if (!legal) return toast('Заполните поле «Юридическое название»');
+      if (!geo) return toast('Отправьте локацию точки');
+      if (!chosen.size) return toast('Выберите хотя бы один запрос');
+      const picked = C.goToPointOffers.filter(o => chosen.has(o.id));
+      const sum = picked.reduce((a, o) => a + o.discount, 0);
+      const fields = {
+        'Название точки': name,
+        'Юридическое название': legal,
+        'Гео данные': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — https://maps.google.com/?q=${geo.lat},${geo.lon}`,
+      };
+      picked.forEach(o => { fields[o.name] = `✅ −${o.discount}%`; });
+      fields['Итоговая скидка'] = `−${sum}%`;
+      btn.disabled = true; btn.textContent = 'Отправка…';
+      try {
+        const reportId = await submitReport({ title: '📍 VIP PROGRAMM · Go to Point', fields, location: geo }, []);
+        stack.pop(); go('success', { reportId });
+      } catch (e) {
+        toast(e.message); btn.disabled = false; btn.textContent = 'Отправить';
+      }
+    };
   },
 
   posm(el) {
@@ -210,23 +286,10 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 
     btn.disabled = true; btn.textContent = 'Отправка…';
     try {
-      const fd = new FormData();
-      fd.append('initData', tg?.initData || '');
-      fd.append('report', JSON.stringify({ title: report.title, doc: report.doc, fields: data }));
-      for (let i = 0; i < uploads.length; i++) {
-        for (const f of picked[i]) {
-          fd.append('files', await shrink(f), f.name);
-          fd.append('fileLabels', uploads[i].label);
-        }
-      }
-      let total = 0;
-      for (const [, v] of fd.entries()) if (v instanceof Blob) total += v.size;
-      if (total > 5.5 * 1024 * 1024) throw new Error('Файлы слишком большие (больше 5 МБ). Сфотографируйте документ вместо PDF.');
-      const r = await fetch('/api/submit', { method: 'POST', body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось отправить');
-      tg?.HapticFeedback?.notificationOccurred('success');
-      stack.pop(); go('success', { reportId: j.reportId });
+      const files = [];
+      uploads.forEach((u, i) => picked[i].forEach(f => files.push({ file: f, label: u.label })));
+      const reportId = await submitReport({ title: report.title, doc: report.doc, fields: data }, files);
+      stack.pop(); go('success', { reportId });
     } catch (e) {
       tg?.HapticFeedback?.notificationOccurred('error');
       toast(e.message);
@@ -236,6 +299,45 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 }
 
 // ---------- помощники ----------
+async function submitReport(report, files) {
+  const fd = new FormData();
+  fd.append('initData', tg?.initData || '');
+  fd.append('report', JSON.stringify(report));
+  for (const { file, label } of files) {
+    fd.append('files', await shrink(file), file.name);
+    fd.append('fileLabels', label);
+  }
+  let total = 0;
+  for (const [, v] of fd.entries()) if (v instanceof Blob) total += v.size;
+  if (total > 5.5 * 1024 * 1024) throw new Error('Файлы слишком большие (больше 5 МБ). Сфотографируйте документ вместо PDF.');
+  const r = await fetch('/api/submit', { method: 'POST', body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) { tg?.HapticFeedback?.notificationOccurred('error'); throw new Error(j.error || 'Не удалось отправить'); }
+  tg?.HapticFeedback?.notificationOccurred('success');
+  return j.reportId;
+}
+
+// Геолокация: сначала через Telegram (LocationManager), иначе через браузер
+function getLocation() {
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(new Error('Не удалось получить локацию. Разрешите доступ к геолокации и включите GPS.'));
+    const viaBrowser = () => {
+      if (!navigator.geolocation) return fail();
+      navigator.geolocation.getCurrentPosition(
+        p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        fail, { enableHighAccuracy: true, timeout: 15000 });
+    };
+    const lm = tg?.LocationManager;
+    if (!lm || !tg.isVersionAtLeast?.('8.0')) return viaBrowser();
+    const ask = () => lm.getLocation(d => d ? resolve({ lat: d.latitude, lon: d.longitude }) : (lm.isAccessGranted ? fail() : (lm.openSettings(), fail())));
+    lm.isInited ? ask() : lm.init(() => (lm.isLocationAvailable ? ask() : viaBrowser()));
+  });
+}
+
+function confirmDialog(text) {
+  return new Promise(res => tg?.showConfirm ? tg.showConfirm(text, ok => res(!!ok)) : res(window.confirm(text)));
+}
+
 function tile(item, onClick) {
   const b = document.createElement('button'); b.className = 'tile';
   b.innerHTML = item.cover

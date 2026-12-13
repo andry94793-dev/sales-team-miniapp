@@ -151,3 +151,23 @@ textarea { min-height: 80px; resize: vertical; }
   background: var(--tg-theme-secondary-bg-color, #eef1f7); color: var(--text); cursor: pointer; }
 
 .row .ico img { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: #fff; display: block; }
+
+.geo-btn { width: 100%; border: 1px dashed var(--accent); background: transparent; color: var(--accent);
+  border-radius: 12px; padding: 13px; font: 600 15px/1.2 inherit; cursor: pointer; }
+.geo-info { margin-top: 8px; font-size: 14px; }
+.geo-info a { color: var(--accent); }
+.offers { display: grid; gap: 10px; }
+.offer { position: relative; display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 12px;
+  width: 100%; border: 2px solid transparent; border-radius: 16px; padding: 10px 14px 10px 10px; text-align: left;
+  background: var(--card); color: var(--text); font: inherit; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.offer .pic { width: 112px; height: 80px; border-radius: 12px; background: #fff; overflow: hidden; display: grid; place-items: center; }
+.offer .pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.offer .t { font-size: 15px; font-weight: 500; }
+.offer .disc { font-weight: 700; color: #16a34a; font-size: 17px; }
+.offer .check { position: absolute; top: -8px; right: -6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 14px; display: none; place-items: center; }
+.offer.on { border-color: var(--accent); }
+.offer.on .check { display: grid; }
+.total { margin: 16px 0 6px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.92);
+  color: #14171f; font-size: 16px; display: flex; justify-content: space-between; }
+.total b { color: #16a34a; font-size: 20px; }
