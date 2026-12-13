@@ -142,3 +142,10 @@ textarea { min-height: 80px; resize: vertical; }
 .hero .ny { display: inline-block; margin-top: 10px; font-size: 13px; padding: 4px 10px; border-radius: 999px;
   background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); }
 .row, .card, .upload, .tile { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+
+.tile.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,107,255,.35); }
+.qty-card { margin-top: 14px; }
+.qty { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.qty input { text-align: center; font-size: 20px; font-weight: 600; }
+.qbtn { width: 52px; height: 48px; flex: none; border: 0; border-radius: 12px; font-size: 24px;
+  background: var(--tg-theme-secondary-bg-color, #eef1f7); color: var(--text); cursor: pointer; }

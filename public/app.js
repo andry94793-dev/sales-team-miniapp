@@ -85,18 +85,53 @@ const screens = {
   posm(el) {
     el.innerHTML = `<h2>📢 POSM</h2><p class="sub">Выберите рекламный материал</p><div class="grid"></div>`;
     const grid = el.querySelector('.grid');
-    C.posmMaterials.forEach(m => grid.appendChild(tile(m, () => go('posmForm', { material: m }))));
+    C.posmMaterials.forEach(m => grid.appendChild(tile(m, () =>
+      go(m.equipment ? 'posmEquip' : 'posmForm', { material: m }))));
   },
 
-  posmForm(el, { material }) {
+  // Выбор оборудования и количества (например, для Multiserving Tool)
+  posmEquip(el, { material }) {
+    el.innerHTML = `<h2>${esc(material.name)}</h2><p class="sub">Выберите оборудование</p>
+      <div class="grid"></div>
+      <div class="card qty-card" hidden>
+        <label>Выбрать количество</label>
+        <div class="qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="1" value="1" inputmode="numeric"><button class="qbtn" data-d="1">+</button></div>
+        <button class="btn">Далее</button>
+      </div>`;
+    const grid = el.querySelector('.grid'), card = el.querySelector('.qty-card'), qty = card.querySelector('input');
+    let chosen = null;
+    material.equipment.forEach(eq => {
+      const t = tile(eq, () => {
+        chosen = eq;
+        grid.querySelectorAll('.tile').forEach(x => x.classList.toggle('selected', x === t));
+        card.hidden = false;
+        card.querySelector('label').textContent = `Выбрать количество: ${eq.name}`;
+        card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
+      grid.appendChild(t);
+    });
+    card.querySelectorAll('.qbtn').forEach(b => b.onclick = () => {
+      qty.value = Math.max(1, (parseInt(qty.value, 10) || 1) + Number(b.dataset.d));
+      tg?.HapticFeedback?.selectionChanged();
+    });
+    card.querySelector('.btn').onclick = () => {
+      const n = parseInt(qty.value, 10);
+      if (!chosen) return toast('Выберите оборудование');
+      if (!n || n < 1) return toast('Укажите количество');
+      go('posmForm', { material, equipment: chosen, qty: n });
+    };
+  },
+
+  posmForm(el, { material, equipment, qty }) {
+    const extra = equipment ? { 'Оборудование': equipment.name, 'Количество': `${qty} шт.` } : {};
     formScreen(el, {
-      title: '📢 Отчёт POSM', chip: material.name,
-      fields: C.posmFields,
+      title: '📢 Отчёт POSM', chip: equipment ? `${material.name} · ${equipment.name} × ${qty}` : material.name,
+      fields: equipment ? C.posmFields.filter(f => f.key !== 'Количество') : C.posmFields,
       uploads: [
         { label: 'Фото торговой точки', hint: 'Вывеска или вход', accept: 'image/*', required: true },
         { label: 'Фото места размещения', hint: 'Где стоит материал', accept: 'image/*', required: true },
       ],
-      report: { title: '📢 POSM', fields: { 'Материал': material.name } },
+      report: { title: '📢 POSM', fields: { 'Материал': material.name, ...extra } },
     });
   },
 

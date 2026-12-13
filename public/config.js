@@ -36,7 +36,14 @@ window.APP_CONFIG = {
 
   // Материалы POSM
   posmMaterials: [
-    { id: 'p1', name: 'Multiserving Tool', icon: '🍾', img: 'img/posm-multiserving-tool.webp', cover: true },
+    { id: 'p1', name: 'Multiserving Tool', icon: '🍾', img: 'img/posm-multiserving-tool.webp', cover: true,
+      // Перед анкетой выбирается оборудование и количество
+      equipment: [
+        { id: 'e1', name: 'Icebreaker', icon: '🧊', img: 'img/equip-icebreaker.webp' },
+        { id: 'e2', name: 'V6', icon: '🧊', img: 'img/equip-v6.webp' },
+        { id: 'e3', name: 'LED Bucket', icon: '🧊', img: 'img/equip-led-bucket.webp' },
+        { id: 'e4', name: 'The Boat', icon: '🧊', img: 'img/equip-the-boat.webp' },
+      ] },
     { id: 'p2', name: 'Consumption Activation Platform', icon: '📱', img: 'img/posm-consumption-activation-platform.webp', cover: true },
     { id: 'p3', name: 'Digital Poster', icon: '🖼️', img: 'img/posm-digital-poster.webp', cover: true },
     { id: 'p4', name: 'Off Premise POS', icon: '🧊', img: 'img/posm-off-premise-pos.webp', cover: true },
