@@ -8,8 +8,8 @@ const ExcelJS = require('exceljs');
 
 loadEnv(path.join(__dirname, '.env'));
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const GROUP_CHAT_ID = process.env.GROUP_CHAT_ID || '';
+const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim().replace(/^['"]|['"]$/g, '');
+const GROUP_CHAT_ID = (process.env.GROUP_CHAT_ID || '').trim();
 const PORT = Number(process.env.PORT || 3000);
 const API_BASE = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
 const ALLOWED = (process.env.ALLOWED_USER_IDS || '')
@@ -32,6 +32,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'POST' && url.pathname === '/api/submit') return await handleSubmit(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/health') return await handleHealth(res);
     if (req.method === 'GET') return serveStatic(url.pathname, res);
     send(res, 405, { ok: false, error: 'Метод не поддерживается' });
   } catch (e) {
@@ -63,8 +64,12 @@ async function handleSubmit(req, res) {
     method: 'POST', headers: { 'content-type': req.headers['content-type'] || '' }, body,
   }).formData();
 
-  const user = verifyInitData(String(form.get('initData') || ''));
-  if (!user) return send(res, 401, { ok: false, error: 'Откройте приложение через Telegram' });
+  const check = verifyInitData(String(form.get('initData') || ''));
+  if (check.error) {
+    console.warn('initData отклонён:', check.error);
+    return send(res, 401, { ok: false, error: check.error });
+  }
+  const user = check.user;
   if (ALLOWED.length && !ALLOWED.includes(String(user.id))) {
     return send(res, 403, { ok: false, error: 'У вас нет доступа. Обратитесь к руководителю.' });
   }
@@ -149,10 +154,11 @@ function buildMessage(r, user, id) {
 
 // Проверка подписи Telegram: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 function verifyInitData(initData) {
-  if (!initData || !BOT_TOKEN) return null;
+  if (!BOT_TOKEN) return { error: 'На сервере не указан BOT_TOKEN' };
+  if (!initData) return { error: 'Откройте приложение через кнопку бота в Telegram' };
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
-  if (!hash) return null;
+  if (!hash) return { error: 'Откройте приложение через кнопку бота в Telegram' };
   params.delete('hash');
   const dataCheck = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -160,10 +166,27 @@ function verifyInitData(initData) {
   const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
   const calc = crypto.createHmac('sha256', secret).update(dataCheck).digest('hex');
   if (calc.length !== hash.length ||
-      !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
+      !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) {
+    return { error: 'Приложение открыто через другого бота. BOT_TOKEN на сервере должен быть от того бота, в котором открыто приложение.' };
+  }
   const authDate = Number(params.get('auth_date') || 0);
-  if (Date.now() / 1000 - authDate > INIT_DATA_TTL) return null;
-  try { return JSON.parse(params.get('user') || 'null'); } catch { return null; }
+  if (Date.now() / 1000 - authDate > INIT_DATA_TTL) {
+    return { error: 'Сессия устарела. Закройте и снова откройте приложение.' };
+  }
+  try { return { user: JSON.parse(params.get('user') || 'null') || {} }; }
+  catch { return { error: 'Не удалось прочитать данные пользователя' }; }
+}
+
+// Проверка настроек: открыть https://ваш-адрес/api/health
+async function handleHealth(res) {
+  const out = { botToken: !!BOT_TOKEN, groupChatId: GROUP_CHAT_ID || null };
+  try { const me = await tg('getMe', {}); out.bot = '@' + me.username; }
+  catch (e) { out.botError = e.message; }
+  if (GROUP_CHAT_ID) {
+    try { const c = await tg('getChat', { chat_id: GROUP_CHAT_ID }); out.group = c.title; }
+    catch (e) { out.groupError = e.message; }
+  }
+  send(res, 200, out);
 }
 
 async function tg(method, payload) {

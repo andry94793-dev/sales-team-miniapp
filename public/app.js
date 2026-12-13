@@ -200,7 +200,7 @@ let toastTimer;
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), msg.length > 60 ? 6000 : 2600);
 }
 // Сжимаем фото до 1600px, чтобы быстрее отправлялось по мобильному интернету
 async function shrink(file) {
