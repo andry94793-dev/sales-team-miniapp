@@ -11,7 +11,7 @@ Telegram Mini App с двумя разделами:
 
 ## Что нужно
 
-1. Node.js 18 или новее. Перед первым запуском выполните `npm install`.
+1. Для запуска на своём сервере: Node.js 20 или новее и `npm install`.
 2. Бот от @BotFather и его токен.
 3. Группа, куда добавлен бот.
 4. Хостинг с HTTPS (Telegram открывает мини-аппы только по https).
@@ -24,15 +24,16 @@ Telegram Mini App с двумя разделами:
 4. По желанию впишите в `ALLOWED_USER_IDS` ID сотрудников через запятую, тогда отправлять отчёты смогут только они.
 5. Запуск: `npm start`.
 
-## Размещение (пример: Render.com)
+## Размещение на Netlify (бесплатно, без засыпания)
 
-1. Загрузите папку в репозиторий GitHub.
-2. На render.com: New → Web Service → выберите репозиторий.
-3. Build command: `npm install`, Start command: `npm start`.
-4. В Environment добавьте `BOT_TOKEN`, `GROUP_CHAT_ID`, `ALLOWED_USER_IDS`.
-5. Получите адрес вида `https://имя.onrender.com`.
+1. app.netlify.com → войти через GitHub → **Add new project → Import an existing project → GitHub** → выбрать репозиторий.
+2. Настройки сборки Netlify возьмёт из `netlify.toml`, ничего менять не нужно.
+3. **Add environment variables**: `BOT_TOKEN`, `GROUP_CHAT_ID` (по желанию `ALLOWED_USER_IDS`).
+4. **Deploy**. Адрес вида `https://имя.netlify.app`. Проверка: `https://имя.netlify.app/api/health`.
 
-Подойдёт и любой VPS: `npm start` за nginx с HTTPS.
+Ограничение Netlify: один отчёт до ~5 МБ. Фото сжимаются автоматически, большие PDF лучше заменять фото.
+
+На своём компьютере или VPS можно запустить обычный сервер: `npm install && npm start`.
 
 ## Подключение к боту
 
@@ -41,3 +42,5 @@ Telegram Mini App с двумя разделами:
 ## Как поменять списки
 
 Всё редактируется в `public/config.js`: модели холодильников, материалы POSM и поля анкет.
+
+Если поменяли бланк `templates/visibility.xlsx`, выполните `npm run build-template`.

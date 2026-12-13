@@ -168,6 +168,9 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
           fd.append('fileLabels', uploads[i].label);
         }
       }
+      let total = 0;
+      for (const [, v] of fd.entries()) if (v instanceof Blob) total += v.size;
+      if (total > 5.5 * 1024 * 1024) throw new Error('Файлы слишком большие (больше 5 МБ). Сфотографируйте документ вместо PDF.');
       const r = await fetch('/api/submit', { method: 'POST', body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось отправить');

@@ -6,10 +6,11 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "chat-id": "node scripts/get-chat-id.js"
+    "chat-id": "node scripts/get-chat-id.js",
+    "build-template": "node scripts/build-template.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "exceljs": "^4.4.0"
