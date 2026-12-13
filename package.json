@@ -1,0 +1,17 @@
+{
+  "name": "sales-team-miniapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telegram Mini App для торговой команды: VIP PROGRAMM и POSM",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "chat-id": "node scripts/get-chat-id.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

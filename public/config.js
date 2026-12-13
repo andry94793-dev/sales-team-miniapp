@@ -1,0 +1,40 @@
+// Здесь легко поменять списки и поля, не трогая остальной код.
+window.APP_CONFIG = {
+  companyName: 'Торговая команда',
+
+  // Модели холодильников для Visibility (попадают в «Тип запрашиваемого оборудования»)
+  fridgeModels: [
+    { id: 'm1', name: 'Baby Cooler 2020', icon: '🧊' },
+    { id: 'm2', name: 'Branded Small', icon: '🥤' },
+    { id: 'm3', name: 'Branded Medium', icon: '❄️' },
+  ],
+
+  // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».
+  // Названия полей должны совпадать с VISIBILITY_CELLS в server.js.
+  visibilityFields: [
+    { key: 'Ф.И.О.', type: 'text', required: true, prefill: 'userName' },
+    { key: 'Название точки', type: 'text', required: true, placeholder: 'Например, LEMONFIT MIROBAD' },
+    { key: 'Юридическое название', type: 'text', required: true, placeholder: 'ИП или ООО' },
+    { key: 'Район', type: 'text', required: true, placeholder: 'Район, адрес' },
+    { key: 'Торговый агент или страйкер', type: 'text' },
+    { key: 'Условия размещения', type: 'text', value: 'Согласно стандартам компании Red Bull' },
+  ],
+
+  // Материалы POSM
+  posmMaterials: [
+    { id: 'p1', name: 'Воблер', icon: '🏷️' },
+    { id: 'p2', name: 'Шелфтокер', icon: '📏' },
+    { id: 'p3', name: 'Плакат / постер', icon: '🖼️' },
+    { id: 'p4', name: 'Стикер на дверь', icon: '🚪' },
+    { id: 'p5', name: 'Стойка / диспенсер', icon: '🗄️' },
+    { id: 'p6', name: 'Другое', icon: '✨' },
+  ],
+
+  // Поля анкеты POSM
+  posmFields: [
+    { key: 'Торговая точка', type: 'text', required: true, placeholder: 'Название магазина' },
+    { key: 'Адрес', type: 'text', required: true, placeholder: 'Город, улица, дом' },
+    { key: 'Количество', type: 'number', required: true, placeholder: 'шт.' },
+    { key: 'Комментарий', type: 'textarea' },
+  ],
+};
