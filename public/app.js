@@ -86,10 +86,12 @@ const screens = {
     el.innerHTML = `
       <h2>📍 Go to Point</h2><p class="sub">Заполните данные точки и выберите запросы</p>
       <div class="card">
+        <div class="field"><label>ID Outlets <span class="req">*</span></label><input id="gId" placeholder="ID торговой точки"></div>
         <div class="field"><label>Название точки <span class="req">*</span></label><input id="gName" placeholder="Например, LEMONFIT MIROBAD"></div>
         <div class="field"><label>Юридическое название <span class="req">*</span></label><input id="gLegal" placeholder="ИП или ООО"></div>
-        <div class="field" style="margin:0"><label>Гео данные <span class="req">*</span></label>
-          <button class="geo-btn" id="gGeo">📍 Отправить локацию точки</button>
+        <div class="field" style="margin:0"><label>Прислать геолокацию <span class="req">*</span></label>
+          <button class="geo-btn" id="gGeo">📍 Прислать геолокацию</button>
+          <input id="gGeoText" style="margin-top:8px" placeholder="или вставьте ссылку на карту / координаты">
           <div class="geo-info" id="gGeoInfo" hidden></div>
         </div>
       </div>
@@ -106,16 +108,24 @@ const screens = {
       geoBtn.disabled = true; geoBtn.textContent = 'Определяем местоположение…';
       try {
         geo = await getLocation();
-        info.hidden = false;
-        const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
-        info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`;
+        showGeo();
         geoBtn.textContent = '📍 Обновить локацию';
         tg?.HapticFeedback?.notificationOccurred('success');
       } catch (e) {
         toast(e.message);
-        geoBtn.textContent = '📍 Отправить локацию точки';
+        geoBtn.textContent = '📍 Прислать геолокацию';
       }
       geoBtn.disabled = false;
+    };
+
+    const showGeo = () => {
+      info.hidden = false;
+      const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
+      info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`;
+    };
+    el.querySelector('#gGeoText').oninput = e => {
+      const p = parseCoords(e.target.value);
+      if (p) { geo = p; showGeo(); }
     };
 
     const totalEl = el.querySelector('#gTotal b');
@@ -140,18 +150,21 @@ const screens = {
 
     const btn = el.querySelector('#gSend');
     btn.onclick = async () => {
+      const outletId = el.querySelector('#gId').value.trim();
+      if (!outletId) return toast('Заполните поле «ID Outlets»');
       const name = el.querySelector('#gName').value.trim();
       const legal = el.querySelector('#gLegal').value.trim();
       if (!name) return toast('Заполните поле «Название точки»');
       if (!legal) return toast('Заполните поле «Юридическое название»');
-      if (!geo) return toast('Отправьте локацию точки');
+      if (!geo) return toast('Пришлите геолокацию точки');
       if (!chosen.size) return toast('Выберите хотя бы один запрос');
       const picked = C.goToPointOffers.filter(o => chosen.has(o.id));
       const sum = picked.reduce((a, o) => a + o.discount, 0);
       const fields = {
+        'ID Outlets': outletId,
         'Название точки': name,
         'Юридическое название': legal,
-        'Гео данные': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — https://maps.google.com/?q=${geo.lat},${geo.lon}`,
+        'Геолокация': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — https://maps.google.com/?q=${geo.lat},${geo.lon}`,
       };
       picked.forEach(o => { fields[o.name] = `✅ −${o.discount}%`; });
       fields['Итоговая скидка'] = `−${sum}%`;
@@ -332,6 +345,26 @@ function getLocation() {
     const ask = () => lm.getLocation(d => d ? resolve({ lat: d.latitude, lon: d.longitude }) : (lm.isAccessGranted ? fail() : (lm.openSettings(), fail())));
     lm.isInited ? ask() : lm.init(() => (lm.isLocationAvailable ? ask() : viaBrowser()));
   });
+}
+
+// Координаты из текста: «41.31, 69.24» или ссылка Google/Yandex/2GIS/Apple
+function parseCoords(text) {
+  const t = decodeURIComponent(String(text || ''));
+  const pairs = [
+    /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,              // google .../@41.3,69.2
+    /[?&](?:q|ll|query|sll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+    /(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/,      // просто два числа
+  ];
+  for (const re of pairs) {
+    const m = t.match(re);
+    if (m) {
+      let lat = +m[1], lon = +m[2];
+      // Яндекс пишет ll=долгота,широта
+      if (/yandex/.test(t) && /[?&]ll=/.test(t)) [lat, lon] = [lon, lat];
+      if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return { lat, lon };
+    }
+  }
+  return null;
 }
 
 function confirmDialog(text) {
