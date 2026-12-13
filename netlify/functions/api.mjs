@@ -1,6 +1,6 @@
-// Функция Netlify: обрабатывает /api/submit и /api/health
+// Функция Netlify: обрабатывает все запросы /api/*
 import core from '../../lib/core.js';
 
 export default (request) => core.handleApi(request);
 
-export const config = { path: ['/api/submit', '/api/health'] };
+export const config = { path: ['/api/submit', '/api/health', '/api/my-outlets', '/api/check'] };

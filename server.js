@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 loadEnv(path.join(__dirname, '.env'));
-const { handleApi } = require('./lib/core');
+const { handleApi, runReminders } = require('./lib/core');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY = 45 * 1024 * 1024;
@@ -60,3 +60,14 @@ function loadEnv(file) {
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
   }
 }
+
+// Напоминания о проверке точек: раз в день в 9:00 по Ташкенту
+let lastRemindDay = null;
+setInterval(() => {
+  const t = new Date(Date.now() + 5 * 3600 * 1000);
+  const day = t.toISOString().slice(0, 10);
+  if (t.getUTCHours() === 9 && lastRemindDay !== day) {
+    lastRemindDay = day;
+    runReminders().then(r => console.log('Напоминания:', r)).catch(e => console.error(e));
+  }
+}, 10 * 60 * 1000);

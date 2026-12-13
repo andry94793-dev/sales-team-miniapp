@@ -61,6 +61,7 @@ const screens = {
     el.innerHTML = `
       <h2>👑 VIP PROGRAMM</h2><p class="sub">Выберите вид работы</p>
       <button class="row" data-go="fridges"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
+      <button class="row" data-go="checks"><span class="ico">✅</span><span class="t">Проверка точек<small>Раз в 2 недели: фото с точки</small></span><span class="arr">›</span></button>
       <button class="row" data-go="goToPoint"><span class="ico"><img src="img/icon-gotopoint.webp" alt=""></span><span class="t">Go to Point<small>Данные точки, локация и скидки</small></span><span class="arr">›</span></button>`;
     bindGo(el);
   },
@@ -89,6 +90,7 @@ const screens = {
         <div class="field"><label>ID Outlets <span class="req">*</span></label><input id="gId" placeholder="ID торговой точки"></div>
         <div class="field"><label>Название точки <span class="req">*</span></label><input id="gName" placeholder="Например, LEMONFIT MIROBAD"></div>
         <div class="field"><label>Юридическое название <span class="req">*</span></label><input id="gLegal" placeholder="ИП или ООО"></div>
+        <div class="field"><label>Дата <span class="req">*</span></label><input id="gDate" type="date"></div>
         <div class="field" style="margin:0"><label>Прислать геолокацию <span class="req">*</span></label>
           <button class="geo-btn" id="gGeo">📍 Прислать геолокацию</button>
           <input id="gGeoText" style="margin-top:8px" placeholder="или вставьте ссылку на карту / координаты">
@@ -102,6 +104,7 @@ const screens = {
 
     let geo = null;
     const chosen = new Set();
+    el.querySelector('#gDate').value = todayStr();
     const info = el.querySelector('#gGeoInfo');
     const geoBtn = el.querySelector('#gGeo');
     geoBtn.onclick = async () => {
@@ -156,6 +159,8 @@ const screens = {
       const legal = el.querySelector('#gLegal').value.trim();
       if (!name) return toast('Заполните поле «Название точки»');
       if (!legal) return toast('Заполните поле «Юридическое название»');
+      const date = el.querySelector('#gDate').value;
+      if (!date) return toast('Укажите дату');
       if (!geo) return toast('Пришлите геолокацию точки');
       if (!chosen.size) return toast('Выберите хотя бы один запрос');
       const picked = C.goToPointOffers.filter(o => chosen.has(o.id));
@@ -164,16 +169,88 @@ const screens = {
         'ID Outlets': outletId,
         'Название точки': name,
         'Юридическое название': legal,
+        'Дата': ruDate(date),
         'Геолокация': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — https://maps.google.com/?q=${geo.lat},${geo.lon}`,
       };
       picked.forEach(o => { fields[o.name] = `✅ −${o.discount}%`; });
       fields['Итоговая скидка'] = `−${sum}%`;
       btn.disabled = true; btn.textContent = 'Отправка…';
       try {
-        const reportId = await submitReport({ title: '📍 VIP PROGRAMM · Go to Point', fields, location: geo }, []);
+        await requestWriteAccess(); // чтобы бот мог присылать напоминания о проверке
+        const reportId = await submitReport({ title: '📍 VIP PROGRAMM · Go to Point', fields, location: geo, goToPoint: true, date }, []);
         stack.pop(); go('success', { reportId });
       } catch (e) {
         toast(e.message); btn.disabled = false; btn.textContent = 'Отправить';
+      }
+    };
+  },
+
+  async checks(el, { openKey } = {}) {
+    el.innerHTML = `<h2>✅ Проверка точек</h2>
+      <p class="sub">Точки из Go to Point проверяются раз в 2 недели. Бот напомнит в Telegram, когда придёт срок.</p>
+      <div class="olist"><div class="card">Загрузка…</div></div>`;
+    const box = el.querySelector('.olist');
+    try {
+      const r = await fetch('/api/my-outlets', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg?.initData || '' }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось загрузить точки');
+      if (!j.outlets.length) {
+        box.innerHTML = `<div class="card">У вас пока нет точек. Заполните <b>Go to Point</b>, и точка появится здесь.</div>`;
+        return;
+      }
+      box.innerHTML = '';
+      j.outlets.forEach(o => {
+        const badge = o.state === 'overdue' ? `<span class="st bad">Просрочено ${-o.daysLeft} дн.</span>`
+          : o.state === 'today' ? `<span class="st warn">Сегодня</span>`
+          : `<span class="st ok">Через ${o.daysLeft} дн.</span>`;
+        const c = document.createElement('div'); c.className = 'card ocard';
+        c.innerHTML = `<div class="ohead"><b>${esc(o.name)}</b>${badge}</div>
+          <div class="ometa">${o.outletId ? 'ID ' + esc(o.outletId) + ' · ' : ''}${esc(o.legal)}</div>
+          <div class="ometa">Следующая проверка: <b>${ruDate(o.nextCheck)}</b>${o.lastCheck ? ' · последняя: ' + ruDate(o.lastCheck) : ''}</div>
+          <button class="btn">📷 Проверить</button>`;
+        c.querySelector('.btn').onclick = () => go('checkForm', { outlet: o });
+        box.appendChild(c);
+      });
+      const target = openKey && j.outlets.find(o => o.key === openKey);
+      if (target) go('checkForm', { outlet: target });
+    } catch (e) {
+      box.innerHTML = `<div class="card">${esc(e.message)}</div>`;
+    }
+  },
+
+  checkForm(el, { outlet }) {
+    el.innerHTML = `<h2>📷 Проверка точки</h2><div class="chip">${esc(outlet.name)}${outlet.outletId ? ' · ID ' + esc(outlet.outletId) : ''}</div>
+      <label class="upload"><span class="ico">📷</span><span class="t">Фото с точки <span style="color:#ef4444">*</span><small>Можно несколько фото</small></span>
+        <input type="file" accept="image/*" multiple></label>
+      <div class="card"><div class="field" style="margin:0"><label>Комментарий</label><textarea placeholder="Что изменилось на точке"></textarea></div></div>
+      <button class="btn">Отметить: точка проверена</button>`;
+    let files = [];
+    const up = el.querySelector('.upload'), input = up.querySelector('input');
+    input.onchange = () => {
+      files = [...input.files];
+      up.classList.toggle('done', files.length > 0);
+      up.querySelector('small').textContent = files.length ? `Выбрано фото: ${files.length}` : 'Можно несколько фото';
+      up.querySelector('img')?.remove();
+      if (files[0]) { const i = document.createElement('img'); i.src = URL.createObjectURL(files[0]); up.appendChild(i); }
+    };
+    const btn = el.querySelector('.btn');
+    btn.onclick = async () => {
+      if (!files.length) return toast('Добавьте фото с точки');
+      btn.disabled = true; btn.textContent = 'Отправка…';
+      try {
+        const fd = new FormData();
+        fd.append('initData', tg?.initData || '');
+        fd.append('key', outlet.key);
+        fd.append('comment', el.querySelector('textarea').value.trim());
+        for (const f of files) fd.append('files', await shrink(f), f.name);
+        const r = await fetch('/api/check', { method: 'POST', body: fd });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось отправить');
+        tg?.HapticFeedback?.notificationOccurred('success');
+        stack.pop(); stack.pop(); go('success', { reportId: j.reportId, note: `Следующая проверка: ${ruDate(j.nextCheck)}` });
+      } catch (e) {
+        toast(e.message); btn.disabled = false; btn.textContent = 'Отметить: точка проверена';
       }
     };
   },
@@ -238,10 +315,10 @@ const screens = {
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
   },
 
-  success(el, { reportId }) {
+  success(el, { reportId, note }) {
     el.innerHTML = `
       <div class="success"><div class="ico">✅</div><h2>Отправлено!</h2>
-      <p class="sub">Отчёт #${esc(reportId)} переслан в группу</p></div>
+      <p class="sub">Отчёт #${esc(reportId)} переслан в группу${note ? '<br>' + esc(note) : ''}</p></div>
       <button class="btn" id="h">На главную</button>`;
     el.querySelector('#h').onclick = home;
   },
@@ -312,6 +389,17 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 }
 
 // ---------- помощники ----------
+function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
+function ruDate(d) { const [y, m, dd] = String(d).split('-'); return `${dd}.${m}.${y}`; }
+
+// Разрешение боту писать сотруднику в личку (для напоминаний)
+function requestWriteAccess() {
+  return new Promise(res => {
+    if (!tg?.requestWriteAccess || !tg.isVersionAtLeast?.('6.9')) return res(false);
+    try { tg.requestWriteAccess(ok => res(!!ok)); } catch { res(false); }
+  });
+}
+
 async function submitReport(report, files) {
   const fd = new FormData();
   fd.append('initData', tg?.initData || '');
@@ -412,3 +500,6 @@ async function shrink(file) {
 }
 
 home();
+// Кнопка из напоминания открывает приложение сразу на проверке точки
+const deep = location.hash.match(/check=([\w-]+)/);
+if (deep) { go('vip'); go('checks', { openKey: deep[1] }); }
