@@ -34,8 +34,9 @@ const screens = {
         <h1>${esc(C.companyName)}</h1>
         <div class="hello">Отмечайте выполненную работу в пару касаний</div>
       </div>
-      <button class="big vip" data-go="vip"><div class="ico">👑</div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
-      <button class="big posm" data-go="posm"><div class="ico">📢</div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>`;
+      <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
+      <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
+      <button class="big musk" data-go="musketeer"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Скоро</span></div></button>`;
     bindGo(el);
   },
 
@@ -78,6 +79,13 @@ const screens = {
       ],
       report: { title: '📢 POSM', fields: { 'Материал': material.name } },
     });
+  },
+
+  musketeer(el) {
+    el.innerHTML = `
+      <div class="success"><img src="img/icon-musketeer.png" alt="" style="width:160px;border-radius:20px">
+      <h2 style="margin-top:16px">Musketeer team</h2>
+      <p class="sub">Раздел в разработке. Скоро здесь появятся новые возможности.</p></div>`;
   },
 
   success(el, { reportId }) {
