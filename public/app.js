@@ -177,7 +177,7 @@ const screens = {
       btn.disabled = true; btn.textContent = 'Отправка…';
       try {
         await requestWriteAccess(); // чтобы бот мог присылать напоминания о проверке
-        const reportId = await submitReport({ title: '📍 VIP PROGRAMM · Go to Point', fields, location: geo, goToPoint: true, date }, []);
+        const reportId = await submitReport({ title: '📍 VIP PROGRAMM · Go to Point', fields, location: geo, goToPoint: true, date, offers: picked.map(o => o.id) }, []);
         stack.pop(); go('success', { reportId });
       } catch (e) {
         toast(e.message); btn.disabled = false; btn.textContent = 'Отправить';
@@ -207,6 +207,7 @@ const screens = {
         const c = document.createElement('div'); c.className = 'card ocard';
         c.innerHTML = `<div class="ohead"><b>${esc(o.name)}</b>${badge}</div>
           <div class="ometa">${o.outletId ? 'ID ' + esc(o.outletId) + ' · ' : ''}${esc(o.legal)}</div>
+          ${o.offers.length ? `<div class="ometa">Скидка: <b>−${o.currentDiscount}%</b>${o.currentDiscount < o.discount ? ` (была −${o.discount}%)` : ''}</div>` : ''}
           <div class="ometa">Следующая проверка: <b>${ruDate(o.nextCheck)}</b>${o.lastCheck ? ' · последняя: ' + ruDate(o.lastCheck) : ''}</div>
           <button class="btn">📷 Проверить</button>`;
         c.querySelector('.btn').onclick = () => go('checkForm', { outlet: o });
@@ -223,9 +224,24 @@ const screens = {
     el.innerHTML = `<h2>📷 Проверка точки</h2><div class="chip">${esc(outlet.name)}${outlet.outletId ? ' · ID ' + esc(outlet.outletId) : ''}</div>
       <label class="upload"><span class="ico">📷</span><span class="t">Фото с точки <span style="color:#ef4444">*</span><small>Можно несколько фото</small></span>
         <input type="file" accept="image/*" multiple></label>
+      <p class="sub" style="margin:16px 0 8px">Что в наличии на точке</p>
+      <div class="card presence"></div>
       <div class="card"><div class="field" style="margin:0"><label>Комментарий</label><textarea placeholder="Что изменилось на точке"></textarea></div></div>
       <button class="btn">Отметить: точка проверена</button>`;
     let files = [];
+    const answers = {};
+    const pbox = el.querySelector('.presence');
+    C.checkPresence.forEach(q => {
+      const r = document.createElement('div'); r.className = 'yn';
+      r.innerHTML = `<span>${esc(q.name)}</span><div><button data-v="1">Да</button><button data-v="0">Нет</button></div>`;
+      r.querySelectorAll('button').forEach(b => b.onclick = () => {
+        answers[q.id] = b.dataset.v === '1';
+        r.querySelectorAll('button').forEach(x => x.className = '');
+        b.className = answers[q.id] ? 'yes' : 'no';
+        tg?.HapticFeedback?.selectionChanged();
+      });
+      pbox.appendChild(r);
+    });
     const up = el.querySelector('.upload'), input = up.querySelector('input');
     input.onchange = () => {
       files = [...input.files];
@@ -237,18 +253,21 @@ const screens = {
     const btn = el.querySelector('.btn');
     btn.onclick = async () => {
       if (!files.length) return toast('Добавьте фото с точки');
+      const miss = C.checkPresence.find(q => typeof answers[q.id] !== 'boolean');
+      if (miss) return toast(`Ответьте: ${miss.name}`);
       btn.disabled = true; btn.textContent = 'Отправка…';
       try {
         const fd = new FormData();
         fd.append('initData', tg?.initData || '');
         fd.append('key', outlet.key);
         fd.append('comment', el.querySelector('textarea').value.trim());
+        fd.append('presence', JSON.stringify(answers));
         for (const f of files) fd.append('files', await shrink(f), f.name);
         const r = await fetch('/api/check', { method: 'POST', body: fd });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось отправить');
         tg?.HapticFeedback?.notificationOccurred('success');
-        stack.pop(); stack.pop(); go('success', { reportId: j.reportId, note: `Следующая проверка: ${ruDate(j.nextCheck)}` });
+        stack.pop(); stack.pop(); go('success', { reportId: j.reportId, note: `Скидка точки: −${j.discount}%. Следующая проверка: ${ruDate(j.nextCheck)}` });
       } catch (e) {
         toast(e.message); btn.disabled = false; btn.textContent = 'Отметить: точка проверена';
       }

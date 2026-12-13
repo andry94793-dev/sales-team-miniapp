@@ -31,6 +31,15 @@ window.APP_CONFIG = {
     { id: 'combo', name: 'Запрос на комбо предложение или коктейли', discount: 4, img: 'img/gtp-combo.webp' },
   ],
 
+  // Вопросы «что в наличии» при проверке точки (id должны совпадать с PRESENCE в lib/outlets.js)
+  checkPresence: [
+    { id: 'key3', name: 'KEY3' },
+    { id: 'fridge', name: 'Холодильник на месте' },
+    { id: 'cocktail', name: 'Коктейль' },
+    { id: 'combo', name: 'Комбо на месте' },
+    { id: 'posm', name: 'POSM на месте' },
+  ],
+
   // Поля анкеты Visibility. Они заполняют Excel-шаблон «Запрос на получение POS оборудования».
   // Названия полей должны совпадать с VISIBILITY_CELLS в server.js.
   visibilityFields: [
