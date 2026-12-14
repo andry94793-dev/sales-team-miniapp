@@ -210,8 +210,19 @@ const screens = {
           <div class="ometa">${o.outletId ? 'ID ' + esc(o.outletId) + ' · ' : ''}${esc(o.legal)}</div>
           ${o.offers.length ? `<div class="ometa">Скидка: <b>−${o.currentDiscount}%</b>${o.currentDiscount < o.discount ? ` (была −${o.discount}%)` : ''}</div>` : ''}
           <div class="ometa">Следующая проверка: <b>${ruDate(o.nextCheck)}</b>${o.lastCheck ? ' · последняя: ' + ruDate(o.lastCheck) : ''}</div>
-          <button class="btn">📷 Проверить</button>`;
+          <button class="btn">📷 Проверить</button>
+          <button class="btn ghost danger rm">🗑 Удалить из VIP</button>`;
         c.querySelector('.btn').onclick = () => go('checkForm', { outlet: o });
+        c.querySelector('.rm').onclick = async (ev) => {
+          if (!(await confirmDialog(`Удалить точку «${o.name}» из VIP? Проверки и напоминания по ней прекратятся.`))) return;
+          ev.target.disabled = true;
+          const r = await api('/api/remove-outlet', { key: o.key });
+          if (!r.ok) { ev.target.disabled = false; return toast(r.error || 'Не удалось удалить'); }
+          tg?.HapticFeedback?.notificationOccurred('success');
+          toast('Точка удалена из VIP');
+          c.remove();
+          if (!box.querySelector('.ocard')) box.innerHTML = `<div class="card">У вас пока нет точек. Заполните <b>Go to Point</b>, и точка появится здесь.</div>`;
+        };
         box.appendChild(c);
       });
       const target = openKey && j.outlets.find(o => o.key === openKey);

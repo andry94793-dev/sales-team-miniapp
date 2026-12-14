@@ -213,3 +213,4 @@ textarea { min-height: 80px; resize: vertical; }
 .ev-stats span { display: block; font-size: 12px; line-height: 1.35; opacity: .8; }
 .ev-points { display: grid; gap: 10px; font-size: 14px; }
 .ev-tabs { margin-top: 4px; }
+.btn.ghost.danger { background: transparent; color: #dc2626; border: 1px solid rgba(220,38,38,.45); box-shadow: none; margin-top: 8px; }
