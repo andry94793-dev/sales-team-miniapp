@@ -67,11 +67,26 @@ const screens = {
     bindGo(el);
   },
 
-  fridges(el, { team = 'vip' } = {}) {
-    el.innerHTML = `<h2>🧊 Visibility</h2><p class="sub">Выберите модель холодильника</p><div class="grid"></div>`;
+  fridges(el, { team = 'vip', removal = false } = {}) {
+    el.innerHTML = removal
+      ? `<h2>📦 Забрать холодильник</h2><p class="sub">Выберите модель, которую нужно снять с точки</p><div class="grid"></div>`
+      : `<h2>🧊 Visibility</h2><p class="sub">Выберите модель холодильника</p>
+        <button class="row" id="pick"><span class="ico">📦</span><span class="t">Забрать холодильник<small>Запрос на снятие оборудования с точки</small></span><span class="arr">›</span></button>
+        <p class="sub" style="margin-top:14px">Поставить холодильник</p><div class="grid"></div>`;
+    el.querySelector('#pick')?.addEventListener('click', () => go('fridges', { team, removal: true }));
     const grid = el.querySelector('.grid');
     const models = team === 'musk' ? C.musketeerFridgeModels : C.fridgeModels;
-    models.forEach(m => grid.appendChild(tile(m, () => go('visForm', { model: m, team }))));
+    models.forEach(m => grid.appendChild(tile(m, () => go(removal ? 'removalForm' : 'visForm', { model: m, team }))));
+  },
+
+  removalForm(el, { model, team = 'vip' }) {
+    const section = team === 'musk' ? '⚔️ MUSKETEER TEAM' : '👑 VIP PROGRAMM';
+    formScreen(el, {
+      title: '📦 Запрос на снятие оборудования', chip: `${model.icon} ${model.name}`,
+      fields: C.removalFields,
+      uploads: [{ label: 'Фото холодильника на точке', hint: 'Можно несколько фото', accept: 'image/*', multiple: true }],
+      report: { title: `${section} · Visibility · Снятие холодильника`, doc: 'removal', fields: { 'Модель холодильника': model.name } },
+    });
   },
 
   visForm(el, { model, team = 'vip' }) {

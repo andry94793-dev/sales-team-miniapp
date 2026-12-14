@@ -51,6 +51,17 @@ window.APP_CONFIG = {
     { key: 'Условия размещения', type: 'text', value: 'Согласно стандартам компании Red Bull' },
   ],
 
+  // Анкета «Забрать холодильник» (бланк «Запрос на СНЯТИЕ POS оборудования»)
+  removalFields: [
+    { key: 'Ф.И.О.', type: 'text', required: true, prefill: 'userName' },
+    { key: 'Название точки', type: 'text', required: true, placeholder: 'Например, SPLETNI BAR' },
+    { key: 'Юридическое название', type: 'text', required: true, placeholder: 'ИП, ООО или MCHJ' },
+    { key: 'Район', type: 'text', required: true, placeholder: 'Район, адрес' },
+    { key: 'Торговый агент или страйкер', type: 'text' },
+    { key: 'Условия размещения', type: 'text', value: 'Согласно стандартам компании Red Bull' },
+    { key: 'Причина снятия', type: 'textarea', placeholder: 'Например, точка закрылась' },
+  ],
+
   // Материалы POSM
   posmMaterials: [
     { id: 'p1', name: 'Multiserving Tool', icon: '🍾', img: 'img/posm-multiserving-tool.webp', cover: true,
