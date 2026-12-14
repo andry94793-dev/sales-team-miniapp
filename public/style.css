@@ -193,3 +193,6 @@ textarea { min-height: 80px; resize: vertical; }
 .banner-btn:active { transform: scale(.98); }
 .book { display: grid; gap: 10px; margin-bottom: 14px; }
 .book img { width: 100%; border-radius: 12px; display: block; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); cursor: zoom-in; }
+
+.big.event { background: linear-gradient(135deg, #7c3aed, #db2777); box-shadow: 0 8px 24px rgba(219,39,119,.3); }
+.banner-btn { margin-top: 0; }

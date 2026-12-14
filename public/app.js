@@ -54,6 +54,7 @@ const screens = {
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
       <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
+      <button class="big event" data-go="event"><div class="ico">🎉</div><div><b>Event</b><span>Мероприятия</span></div></button>
       <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     bindGo(el);
   },
@@ -273,6 +274,13 @@ const screens = {
         toast(e.message); btn.disabled = false; btn.textContent = 'Отметить: точка проверена';
       }
     };
+  },
+
+  event(el) {
+    el.innerHTML = `
+      <div class="success"><div class="ico">🎉</div>
+      <h2 style="margin-top:12px">Event</h2>
+      <p class="sub">Раздел в разработке. Скоро здесь появятся мероприятия.</p></div>`;
   },
 
   cocktails(el) {
