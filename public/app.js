@@ -54,6 +54,7 @@ const screens = {
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
       <button class="ev-banner" data-go="event"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>Мероприятия и фестивали</span></button>
+      <button class="big uni" data-go="university"><div class="ico pic"><img src="img/icon-university.png" alt=""></div><div><b>UNIVERSITY EXECUTION</b><span>Работа с университетами</span></div></button>
       <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     bindGo(el);
   },
@@ -332,6 +333,13 @@ const screens = {
       uploads: [],
       report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Оборудование': 'Барная стойка Red Bull' } },
     });
+  },
+
+  university(el) {
+    el.innerHTML = `
+      <div class="success"><img src="img/icon-university.png" alt="" style="width:140px;border-radius:50%;background:#fff">
+      <h2 style="margin-top:12px">UNIVERSITY EXECUTION</h2>
+      <p class="sub">Раздел в разработке. Скоро здесь появятся формы и материалы.</p></div>`;
   },
 
   cocktails(el) {
