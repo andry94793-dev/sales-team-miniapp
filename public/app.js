@@ -279,7 +279,10 @@ const screens = {
   event(el) {
     el.innerHTML = `
       <div class="ev-banner big-head"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>On Premise Events &amp; Festivals</span></div>
-      <h2 style="margin-top:16px">Будущее живых мероприятий</h2>
+      <div class="grid ev-tabs">
+        <button class="tile with-photo" data-go="eventBook"><img class="photo" src="img/event-bar.webp" alt=""><span>Забронировать оборудование</span></button>
+      </div>
+      <h2 style="margin-top:18px">Будущее живых мероприятий</h2>
       <p class="sub">Фестивали, концерты, арены, стадионы, ночная жизнь и гейминг сливаются в одну экосистему, где бренды борются за внимание гостей. Здесь мы выигрываем.</p>
       <div class="ev-stats">
         <div><b>7 200+</b><span>мероприятий в год с Red Bull по всему миру</span></div>
@@ -290,8 +293,17 @@ const screens = {
         <div>🤝 Партнёрства с крупными организаторами и локальными промоутерами</div>
         <div>🥂 Hospitality-площадки, которые дают продажи и новые поводы потребления</div>
         <div>🚀 Думать масштабнее, двигаться быстрее, работать вместе</div>
-      </div>
-      <p class="sub" style="text-align:center;margin-top:14px">Скоро здесь появятся анонсы и отчёты по мероприятиям.</p>`;
+      </div>`;
+    bindGo(el);
+  },
+
+  eventBook(el) {
+    formScreen(el, {
+      title: '🎉 Бронирование оборудования', chip: 'Event · Барная стойка Red Bull',
+      fields: C.eventBookFields,
+      uploads: [],
+      report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Оборудование': 'Барная стойка Red Bull' } },
+    });
   },
 
   cocktails(el) {
@@ -450,7 +462,7 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
     for (const [k, { el: inp, def }] of Object.entries(inputs)) {
       const v = inp.value.trim();
       if (def.required && !v) { inp.focus(); return toast(`Заполните поле «${k}»`); }
-      data[k] = v;
+      data[k] = def.type === 'date' && v ? ruDate(v) : v;
     }
     for (let i = 0; i < uploads.length; i++) {
       if (uploads[i].required && !picked[i].length) return toast(`Добавьте: ${uploads[i].label}`);

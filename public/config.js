@@ -83,4 +83,14 @@ window.APP_CONFIG = {
     { key: 'Количество', type: 'number', required: true, placeholder: 'шт.' },
     { key: 'Комментарий', type: 'textarea' },
   ],
+  eventBookFields: [
+    { key: 'Название мероприятия', type: 'text', required: true, placeholder: 'Например, City Fest 2027' },
+    { key: 'Дата начала', type: 'date', required: true },
+    { key: 'Дата окончания', type: 'date', required: true },
+    { key: 'Место проведения', type: 'text', required: true, placeholder: 'Город, площадка, адрес' },
+    { key: 'Количество гостей', type: 'number', placeholder: 'примерно' },
+    { key: 'Количество', type: 'number', required: true, value: '1', placeholder: 'шт.' },
+    { key: 'Организатор и контакт', type: 'text', required: true, placeholder: 'Имя, телефон' },
+    { key: 'Комментарий', type: 'textarea' },
+  ],
 };

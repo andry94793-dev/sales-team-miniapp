@@ -212,3 +212,4 @@ textarea { min-height: 80px; resize: vertical; }
 .ev-stats b { display: block; font-size: 22px; color: #db0a40; }
 .ev-stats span { display: block; font-size: 12px; line-height: 1.35; opacity: .8; }
 .ev-points { display: grid; gap: 10px; font-size: 14px; }
+.ev-tabs { margin-top: 4px; }
