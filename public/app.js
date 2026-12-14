@@ -52,7 +52,6 @@ const screens = {
         <div class="ny">🎄 С наступающим Новым годом!</div>
       </div>
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
-      <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
       <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
       <button class="ev-banner" data-go="event"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>Мероприятия и фестивали</span></button>
       <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
@@ -367,7 +366,7 @@ const screens = {
         { label: 'Фото торговой точки', hint: 'Вывеска или вход', accept: 'image/*', required: true },
         { label: 'Фото места размещения', hint: 'Где стоит материал', accept: 'image/*', required: true },
       ],
-      report: { title: '📢 POSM', fields: { 'Материал': material.name, ...extra } },
+      report: { title: '⚔️ MUSKETEER TEAM · POSM', fields: { 'Материал': material.name, ...extra } },
     });
   },
 
@@ -405,8 +404,10 @@ const screens = {
   musketeer(el) {
     el.innerHTML = `
       <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
-      <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>`;
+      <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
+      <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
+    el.querySelector('#p').onclick = () => go('posm');
   },
 
   success(el, { reportId, note }) {
