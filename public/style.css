@@ -196,17 +196,16 @@ textarea { min-height: 80px; resize: vertical; }
 
 .banner-btn { margin-top: 0; }
 
-.ev-banner { position: relative; display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 96px;
+.ev-banner { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; min-height: 130px;
   margin: 0 0 12px; padding: 18px 20px; border: 0; border-radius: var(--radius); overflow: hidden; cursor: pointer; text-align: left;
-  color: #fff; background: linear-gradient(120deg, #0b0f3a 0%, #1b1464 45%, #4a0e5c 100%); box-shadow: 0 8px 24px rgba(27,20,100,.35); }
+  color: #fff; background: #0b0f3a url(img/event-banner.webp) center 40%/cover no-repeat; box-shadow: 0 8px 24px rgba(27,20,100,.35); }
 .ev-banner .lights { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at 85% 20%, rgba(255,204,0,.55), transparent 32%),
-              radial-gradient(circle at 65% 110%, rgba(219,10,64,.6), transparent 40%),
-              radial-gradient(circle at 100% 90%, rgba(80,160,255,.45), transparent 35%); }
-.ev-banner b { position: relative; font: 900 22px/1.1 inherit; letter-spacing: .5px; }
+  background: linear-gradient(0deg, rgba(8,12,50,.8) 0%, rgba(8,12,50,.25) 60%, rgba(8,12,50,0) 100%),
+              linear-gradient(90deg, rgba(8,12,50,.7) 0%, rgba(8,12,50,.2) 60%, rgba(8,12,50,0) 100%); }
+.ev-banner b { position: relative; text-shadow: 0 2px 8px rgba(0,0,0,.6); font: 900 22px/1.1 inherit; letter-spacing: .5px; }
 .ev-banner span:not(.lights) { position: relative; margin-top: 6px; font-size: 13px; opacity: .85; }
 .ev-banner:active { transform: scale(.98); }
-.ev-banner.big-head { cursor: default; min-height: 120px; }
+.ev-banner.big-head { cursor: default; min-height: 190px; justify-content: flex-end; }
 .ev-banner.big-head b { font-size: 26px; }
 .ev-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .ev-stats div { background: var(--card, rgba(255,255,255,.9)); border-radius: 14px; padding: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
