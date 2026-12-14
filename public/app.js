@@ -54,7 +54,7 @@ const screens = {
       <button class="big vip" data-go="vip"><div class="ico pic"><img src="img/icon-vip.png" alt=""></div><div><b>VIP PROGRAMM</b><span>Отчёты по выполненной работе</span></div></button>
       <button class="big posm" data-go="posm"><div class="ico pic"><img src="img/icon-posm.png" alt=""></div><div><b>POSM</b><span>Размещение рекламных материалов</span></div></button>
       <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
-      <button class="big event" data-go="event"><div class="ico">🎉</div><div><b>Event</b><span>Мероприятия</span></div></button>
+      <button class="ev-banner" data-go="event"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>Мероприятия и фестивали</span></button>
       <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     bindGo(el);
   },
@@ -278,9 +278,20 @@ const screens = {
 
   event(el) {
     el.innerHTML = `
-      <div class="success"><div class="ico">🎉</div>
-      <h2 style="margin-top:12px">Event</h2>
-      <p class="sub">Раздел в разработке. Скоро здесь появятся мероприятия.</p></div>`;
+      <div class="ev-banner big-head"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>On Premise Events &amp; Festivals</span></div>
+      <h2 style="margin-top:16px">Будущее живых мероприятий</h2>
+      <p class="sub">Фестивали, концерты, арены, стадионы, ночная жизнь и гейминг сливаются в одну экосистему, где бренды борются за внимание гостей. Здесь мы выигрываем.</p>
+      <div class="ev-stats">
+        <div><b>7 200+</b><span>мероприятий в год с Red Bull по всему миру</span></div>
+        <div><b>BP27</b><span>больше фестивалей, арен, стадионов и гейминга</span></div>
+      </div>
+      <div class="card ev-points">
+        <div>🎪 Фестивали, ивенты, арены, стадионы и гейминг</div>
+        <div>🤝 Партнёрства с крупными организаторами и локальными промоутерами</div>
+        <div>🥂 Hospitality-площадки, которые дают продажи и новые поводы потребления</div>
+        <div>🚀 Думать масштабнее, двигаться быстрее, работать вместе</div>
+      </div>
+      <p class="sub" style="text-align:center;margin-top:14px">Скоро здесь появятся анонсы и отчёты по мероприятиям.</p>`;
   },
 
   cocktails(el) {
