@@ -84,7 +84,10 @@ const screens = {
     formScreen(el, {
       title: '📦 Запрос на снятие оборудования', chip: `${model.icon} ${model.name}`,
       fields: C.removalFields,
-      uploads: [{ label: 'Фото холодильника на точке', hint: 'Можно несколько фото', accept: 'image/*', multiple: true }],
+      uploads: [
+        { label: 'Фото гувохнома', hint: 'Не обязательно, можно несколько фото', accept: 'image/*', multiple: true },
+        { label: 'Фото холодильника на точке', hint: 'Не обязательно, можно несколько фото', accept: 'image/*', multiple: true },
+      ],
       report: { title: `${section} · Visibility · Снятие холодильника`, doc: 'removal', fields: { 'Модель холодильника': model.name } },
     });
   },
