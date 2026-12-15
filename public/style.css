@@ -228,3 +228,16 @@ textarea { min-height: 80px; resize: vertical; }
 .sticky-next { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
 .eq-row.busy { opacity: .45; }
 .eq-row.busy small { color: #dc2626; opacity: 1; }
+.map-ov { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #0b1a4a; }
+.map-top { padding: 10px 12px 6px; position: relative; z-index: 1001; }
+.map-search { display: flex; gap: 8px; }
+.map-search input { flex: 1; }
+.map-search .qbtn { width: 48px; height: 46px; font-size: 18px; }
+.map-res { position: absolute; left: 12px; right: 12px; top: 62px; background: #fff; color: #14171f; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); max-height: 50vh; overflow: auto; }
+.map-item { padding: 12px 14px; font-size: 14px; border-bottom: 1px solid #eee; cursor: pointer; }
+.map-item:last-child { border-bottom: 0; }
+.map-hint { color: #fff; opacity: .85; font-size: 13px; margin-top: 6px; }
+.map-box { flex: 1; }
+.map-bottom { display: flex; gap: 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+.map-bottom .btn { margin: 0; }
+.map-bottom .cancel { background: rgba(255,255,255,.15); color: #fff; box-shadow: none; }

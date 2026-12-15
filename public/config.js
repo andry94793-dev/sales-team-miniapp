@@ -99,7 +99,7 @@ window.APP_CONFIG = {
 
   eventBookFields: [
     { key: 'Название мероприятия', type: 'text', required: true, placeholder: 'Например, City Fest 2027' },
-    { key: 'Локация', type: 'geo', required: true },
+    { key: 'Локация', type: 'geo' },
     { key: 'Адрес', type: 'text', required: true, placeholder: 'Город, улица, дом' },
     { key: 'Ориентир', type: 'text', placeholder: 'Например, напротив Humo Arena' },
     { key: 'Количество гостей', type: 'number', placeholder: 'примерно' },

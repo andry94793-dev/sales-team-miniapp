@@ -539,16 +539,21 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
     if (f.type === 'geo') {
       // Геолокация: кнопка GPS или ссылка на карту / координаты
       w.innerHTML = `<label>${esc(f.key)}${f.required ? ' <span class="req">*</span>' : ''}</label>
-        <button class="geo-btn" type="button">📍 Отправить локацию</button>
+        <button class="geo-btn map" type="button">🗺 Найти на карте</button>
+        <button class="geo-btn gps" type="button" style="margin-top:8px">📍 Я сейчас здесь</button>
         <input style="margin-top:8px" placeholder="или вставьте ссылку на карту / координаты">
         <div class="geo-info" hidden></div>`;
-      const btn = w.querySelector('.geo-btn'), txt = w.querySelector('input'), info = w.querySelector('.geo-info');
+      w.querySelector('.map').onclick = async () => {
+        const p = await pickOnMap(geo);
+        if (p) { geo = p; show(); tg?.HapticFeedback?.notificationOccurred('success'); }
+      };
+      const btn = w.querySelector('.gps'), txt = w.querySelector('input'), info = w.querySelector('.geo-info');
       const show = () => { info.hidden = false; const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
         info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`; };
       btn.onclick = async () => {
         btn.disabled = true; btn.textContent = 'Определяем местоположение…';
         try { geo = await getLocation(); show(); btn.textContent = '📍 Обновить локацию'; tg?.HapticFeedback?.notificationOccurred('success'); }
-        catch (e) { toast(e.message); btn.textContent = '📍 Отправить локацию'; }
+        catch (e) { toast(e.message); btn.textContent = '📍 Я сейчас здесь'; }
         btn.disabled = false;
       };
       txt.oninput = () => { const p = parseCoords(txt.value); if (p) { geo = p; show(); } };
@@ -678,6 +683,69 @@ function getLocation() {
 }
 
 // Координаты из текста: «41.31, 69.24» или ссылка Google/Yandex/2GIS/Apple
+// Карта для выбора точки вручную (OpenStreetMap + поиск по адресу). Leaflet грузится только при открытии.
+let leafletReady;
+function loadLeaflet() {
+  return leafletReady ||= new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'vendor/leaflet/leaflet.js';
+    js.onload = () => res(window.L); js.onerror = () => { leafletReady = null; rej(new Error('Не удалось загрузить карту')); };
+    document.head.appendChild(js);
+  });
+}
+
+async function pickOnMap(initial) {
+  let L;
+  try { L = await loadLeaflet(); } catch (e) { toast(e.message); return null; }
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'map-ov';
+    ov.innerHTML = `<div class="map-top">
+        <div class="map-search"><input placeholder="Поиск: адрес, место, ориентир" enterkeyhint="search"><button class="qbtn">🔍</button></div>
+        <div class="map-res" hidden></div>
+        <div class="map-hint">Нажмите на карту, чтобы поставить точку</div>
+      </div>
+      <div class="map-box"></div>
+      <div class="map-bottom"><button class="btn ghost cancel">Отмена</button><button class="btn ok" disabled>Готово</button></div>`;
+    document.body.appendChild(ov);
+    const start = initial ? [initial.lat, initial.lon] : [41.3111, 69.2797]; // Ташкент
+    const map = L.map(ov.querySelector('.map-box'), { zoomControl: true }).setView(start, initial ? 16 : 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    let marker = null, picked = initial || null;
+    const ok = ov.querySelector('.ok'), hint = ov.querySelector('.map-hint');
+    const place = (lat, lon) => {
+      picked = { lat, lon };
+      if (marker) marker.setLatLng([lat, lon]); else marker = L.marker([lat, lon]).addTo(map);
+      ok.disabled = false; hint.textContent = `Точка: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    };
+    if (initial) place(initial.lat, initial.lon);
+    map.on('click', e => place(e.latlng.lat, e.latlng.lng));
+    setTimeout(() => map.invalidateSize(), 50);
+
+    const inp = ov.querySelector('.map-search input'), res = ov.querySelector('.map-res');
+    const search = async () => {
+      const q = inp.value.trim(); if (!q) return;
+      res.hidden = false; res.innerHTML = '<div class="map-item">Ищем…</div>';
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=uz&accept-language=ru&q=${encodeURIComponent(q)}`);
+        const list = await r.json();
+        if (!list.length) { res.innerHTML = '<div class="map-item">Ничего не найдено. Поставьте точку на карте вручную.</div>'; return; }
+        res.innerHTML = '';
+        list.forEach(it => {
+          const d = document.createElement('div'); d.className = 'map-item'; d.textContent = it.display_name;
+          d.onclick = () => { const lat = +it.lat, lon = +it.lon; map.setView([lat, lon], 17); place(lat, lon); res.hidden = true; inp.blur(); };
+          res.appendChild(d);
+        });
+      } catch { res.innerHTML = '<div class="map-item">Поиск недоступен. Поставьте точку на карте вручную.</div>'; }
+    };
+    ov.querySelector('.map-search .qbtn').onclick = search;
+    inp.onkeydown = e => { if (e.key === 'Enter') search(); };
+
+    const close = v => { map.remove(); ov.remove(); resolve(v); };
+    ov.querySelector('.cancel').onclick = () => close(null);
+    ok.onclick = () => close(picked);
+  });
+}
+
 function parseCoords(text) {
   const t = decodeURIComponent(String(text || ''));
   const pairs = [
