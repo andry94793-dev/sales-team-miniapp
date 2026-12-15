@@ -327,24 +327,70 @@ const screens = {
     const dayLabel = s => { const [d] = s.split('T'); const [, m, dd] = d.split('-'); return { day: +dd, mon: monthRu[+m - 1] }; };
     up.innerHTML = r.upcoming.length ? r.upcoming.map(e => {
       const a = dayLabel(e.start), same = e.start.slice(0, 10) === e.end.slice(0, 10);
-      return `<div class="ev-ann"><div class="ev-date"><b>${a.day}</b><span>${a.mon}</span></div>
+      return `<button class="ev-ann" data-key="${esc(e.key)}"><div class="ev-date"><b>${a.day}</b><span>${a.mon}</span></div>
         <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small></div>
-        <button class="ev-cancel" data-key="${esc(e.key)}" data-title="${esc(e.title)}" aria-label="Отменить">✕</button></div>`;
+        <span class="arr">›</span></button>`;
     }).join('') : '<div class="card">Пока нет запланированных мероприятий. Они появятся здесь после бронирования оборудования.</div>';
-    up.querySelectorAll('.ev-cancel').forEach(b => b.onclick = async () => {
-      if (!(await confirmDialog(`Отменить мероприятие «${b.dataset.title}»? Забронированное оборудование освободится.`))) return;
-      b.disabled = true;
-      const r = await api('/api/event-cancel', { key: b.dataset.key });
-      if (!r.ok) { b.disabled = false; return toast(r.error || 'Не удалось отменить'); }
-      tg?.HapticFeedback?.notificationOccurred('success');
-      toast('Мероприятие отменено');
-      screens.eventOverview(el);
-    });
+    up.querySelectorAll('.ev-ann').forEach(b => b.onclick = () => go('eventDetail', { key: b.dataset.key }));
     ch.innerHTML = r.stats.map((s, i) => {
       const max = Math.max(1, ...s.months.map(m => m.count));
       return `<div class="card ev-chart c${i}"><div class="ev-chart-head"><b>${esc(s.dept)}</b><span><b>${s.total}</b> проведено${s.upcoming ? ` · ${s.upcoming} впереди` : ''}</span></div>
         <div class="bars">${s.months.map(m => `<div class="bar"><span class="v">${m.count || ''}</span><i style="height:${Math.round(m.count / max * 100)}%"></i><em>${monthRu[+m.month.slice(5) - 1]}</em></div>`).join('')}</div></div>`;
     }).join('');
+  },
+
+  // Мероприятие из афиши: изменить оборудование или отменить
+  async eventDetail(el, { key }) {
+    el.innerHTML = '<div class="card">Загрузка…</div>';
+    const r = await api('/api/event-get', { key });
+    if (!r.ok) { el.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const b = r.booking, cart = Object.fromEntries((b.items || []).map(i => [i.id, i.qty]));
+    el.innerHTML = `<h2>🎉 ${esc(b.title || 'Мероприятие')}</h2>
+      <div class="card ev-meta">
+        <div>🛠 Монтаж: <b>${ruDT(b.start)}</b></div>
+        <div>📦 Демонтаж: <b>${ruDT(b.end)}</b></div>
+        ${b.dept ? `<div>🏢 Отдел: <b>${esc(b.dept)}</b></div>` : ''}
+        ${b.userName ? `<div>👤 Бронировал: <b>${esc(b.userName)}</b></div>` : ''}
+      </div>
+      <p class="sub">Оборудование: измените количество, добавьте или уберите позиции. Под названием указано, сколько можно взять.</p>
+      <div class="card eq-list"></div>
+      <button class="btn sticky-next save">Сохранить изменения</button>
+      <button class="btn ghost danger cancel-ev">❌ Отменить мероприятие</button>`;
+    const list = el.querySelector('.eq-list');
+    const items = [...r.items].sort((x, y) => (cart[y.id] ? 1 : 0) - (cart[x.id] ? 1 : 0));
+    items.forEach(it => {
+      const row = document.createElement('div'); row.className = 'eq-row';
+      row.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>можно: ${it.available.toLocaleString('ru-RU')}</small></div>
+        <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.available}" inputmode="numeric" value="${cart[it.id] || 0}"><button class="qbtn" data-d="1">+</button></div>`;
+      const inp = row.querySelector('input');
+      if (!it.available) { row.classList.add('busy'); row.querySelectorAll('button, input').forEach(x => x.disabled = true); row.querySelector('small').textContent = 'занято в это время'; }
+      const set = v => {
+        v = parseInt(v, 10) || 0;
+        if (v > it.available) toast(`${it.name}: можно только ${it.available}`);
+        v = Math.max(0, Math.min(it.available, v));
+        inp.value = v; cart[it.id] = v; row.classList.toggle('on', v > 0);
+      };
+      row.querySelectorAll('.qbtn').forEach(x => x.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(x.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
+      inp.onchange = () => set(inp.value);
+      row.classList.toggle('on', (cart[it.id] || 0) > 0);
+      list.appendChild(row);
+    });
+    const save = el.querySelector('.save');
+    save.onclick = async () => {
+      save.disabled = true; save.textContent = 'Сохраняем…';
+      const res = await api('/api/event-update', { key, items: Object.entries(cart).map(([id, qty]) => ({ id, qty })) });
+      save.disabled = false; save.textContent = 'Сохранить изменения';
+      if (!res.ok) return toast(res.error || 'Не удалось сохранить');
+      tg?.HapticFeedback?.notificationOccurred('success');
+      toast('Оборудование обновлено'); back();
+    };
+    el.querySelector('.cancel-ev').onclick = async () => {
+      if (!(await confirmDialog(`Отменить мероприятие «${b.title || 'Мероприятие'}»? Забронированное оборудование освободится.`))) return;
+      const res = await api('/api/event-cancel', { key });
+      if (!res.ok) return toast(res.error || 'Не удалось отменить');
+      tg?.HapticFeedback?.notificationOccurred('success');
+      toast('Мероприятие отменено'); back();
+    };
   },
 
   // Шаг 1: дата и время монтажа и демонтажа (от них зависит, что свободно)

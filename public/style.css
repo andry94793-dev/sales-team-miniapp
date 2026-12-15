@@ -262,5 +262,7 @@ textarea { min-height: 80px; resize: vertical; }
 .sap-tips { display: grid; gap: 10px; font-size: 14px; line-height: 1.4; margin-top: 14px; }
 .sap-tips b { font-size: 16px; }
 .ev-info { flex: 1; min-width: 0; }
-.ev-cancel { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(220,38,38,.4); background: transparent; color: #dc2626; font-size: 15px; cursor: pointer; }
-.ev-cancel:active { transform: scale(.92); }
+button.ev-ann { width: 100%; border: 0; text-align: left; cursor: pointer; font: inherit; }
+button.ev-ann:active { transform: scale(.98); }
+.ev-ann .arr { color: var(--text); opacity: .4; font-size: 22px; }
+.ev-meta { display: grid; gap: 6px; font-size: 14px; }
