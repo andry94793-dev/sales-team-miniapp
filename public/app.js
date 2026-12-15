@@ -326,12 +326,46 @@ const screens = {
     bindGo(el);
   },
 
-  eventBook(el) {
+  // Шаг 1: выбор оборудования и количества (можно несколько позиций)
+  eventBook(el, { picked } = {}) {
+    const cart = picked || {};
+    el.innerHTML = `<h2>🎉 Бронирование оборудования</h2>
+      <p class="sub">Укажите, сколько нужно каждой позиции. Под названием указано, сколько всего есть на складе.</p>
+      <div class="card eq-list"></div>
+      <button class="btn sticky-next">Далее</button>`;
+    const list = el.querySelector('.eq-list'), next = el.querySelector('.sticky-next');
+    const total = () => Object.values(cart).filter(n => n > 0).length;
+    const upd = () => { const k = total(); next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
+    C.eventEquipment.forEach(it => {
+      const r = document.createElement('div'); r.className = 'eq-row';
+      r.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>есть: ${it.stock.toLocaleString('ru-RU')}</small></div>
+        <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.stock}" inputmode="numeric" value="${cart[it.id] || 0}"><button class="qbtn" data-d="1">+</button></div>`;
+      const inp = r.querySelector('input');
+      const set = v => {
+        v = Math.max(0, Math.min(it.stock, parseInt(v, 10) || 0));
+        if ((parseInt(inp.value, 10) || 0) > it.stock) toast(`${it.name}: на складе только ${it.stock}`);
+        inp.value = v; cart[it.id] = v; r.classList.toggle('on', v > 0); upd();
+      };
+      r.querySelectorAll('.qbtn').forEach(b => b.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(b.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
+      inp.onchange = () => set(inp.value);
+      set(inp.value);
+      list.appendChild(r);
+    });
+    next.onclick = () => {
+      const chosen = C.eventEquipment.filter(it => cart[it.id] > 0).map(it => ({ name: it.name, qty: cart[it.id] }));
+      if (!chosen.length) return toast('Выберите хотя бы одну позицию');
+      go('eventBookForm', { chosen });
+    };
+  },
+
+  // Шаг 2: данные мероприятия
+  eventBookForm(el, { chosen }) {
+    const eq = chosen.map(c => `${c.name} × ${c.qty.toLocaleString('ru-RU')}`).join('\n');
     formScreen(el, {
-      title: '🎉 Бронирование оборудования', chip: 'Event · Барная стойка Red Bull',
+      title: '🎉 Данные мероприятия', chip: `Позиций: ${chosen.length}`,
       fields: C.eventBookFields,
       uploads: [],
-      report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Оборудование': 'Барная стойка Red Bull' } },
+      report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Оборудование': '\n' + eq } },
     });
   },
 
