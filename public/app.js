@@ -328,8 +328,18 @@ const screens = {
     up.innerHTML = r.upcoming.length ? r.upcoming.map(e => {
       const a = dayLabel(e.start), same = e.start.slice(0, 10) === e.end.slice(0, 10);
       return `<div class="ev-ann"><div class="ev-date"><b>${a.day}</b><span>${a.mon}</span></div>
-        <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small></div></div>`;
+        <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small></div>
+        <button class="ev-cancel" data-key="${esc(e.key)}" data-title="${esc(e.title)}" aria-label="Отменить">✕</button></div>`;
     }).join('') : '<div class="card">Пока нет запланированных мероприятий. Они появятся здесь после бронирования оборудования.</div>';
+    up.querySelectorAll('.ev-cancel').forEach(b => b.onclick = async () => {
+      if (!(await confirmDialog(`Отменить мероприятие «${b.dataset.title}»? Забронированное оборудование освободится.`))) return;
+      b.disabled = true;
+      const r = await api('/api/event-cancel', { key: b.dataset.key });
+      if (!r.ok) { b.disabled = false; return toast(r.error || 'Не удалось отменить'); }
+      tg?.HapticFeedback?.notificationOccurred('success');
+      toast('Мероприятие отменено');
+      screens.eventOverview(el);
+    });
     ch.innerHTML = r.stats.map((s, i) => {
       const max = Math.max(1, ...s.months.map(m => m.count));
       return `<div class="card ev-chart c${i}"><div class="ev-chart-head"><b>${esc(s.dept)}</b><span><b>${s.total}</b> проведено${s.upcoming ? ` · ${s.upcoming} впереди` : ''}</span></div>

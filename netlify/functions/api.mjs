@@ -3,4 +3,4 @@ import core from '../../lib/core.js';
 
 export default (request) => core.handleApi(request);
 
-export const config = { path: ['/api/submit', '/api/health', '/api/my-outlets', '/api/check', '/api/remove-outlet', '/api/telegram', '/api/event-availability', '/api/event-overview', '/api/unlock'] };
+export const config = { path: ['/api/submit', '/api/health', '/api/my-outlets', '/api/check', '/api/remove-outlet', '/api/telegram', '/api/event-availability', '/api/event-overview', '/api/event-cancel', '/api/unlock'] };
