@@ -308,9 +308,8 @@ const screens = {
   event(el) {
     el.innerHTML = `
       <div class="ev-banner big-head"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>On Premise Events &amp; Festivals</span></div>
-      <div class="grid ev-tabs">
-        <button class="tile with-photo" data-go="eventBook"><img class="photo" src="img/event-bar.webp" alt=""><span>Забронировать оборудование</span></button>
-      </div>
+      <button class="ev-book" data-go="eventBook"><img src="img/event-bar.webp" alt="">
+        <span class="t"><b>Забронировать оборудование</b><small>Бары, кулеры, DJ-оборудование и другое</small></span><span class="arr">›</span></button>
       <h3 class="ev-h">📣 Ближайшие мероприятия</h3>
       <div class="ev-upcoming"><div class="card">Загрузка…</div></div>
       <h3 class="ev-h">📊 Проведено мероприятий</h3>
