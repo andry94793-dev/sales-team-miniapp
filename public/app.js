@@ -326,46 +326,72 @@ const screens = {
     bindGo(el);
   },
 
-  // Шаг 1: выбор оборудования и количества (можно несколько позиций)
-  eventBook(el, { picked } = {}) {
-    const cart = picked || {};
+  // Шаг 1: даты мероприятия (от них зависит, что свободно)
+  eventBook(el) {
+    const t = todayStr();
     el.innerHTML = `<h2>🎉 Бронирование оборудования</h2>
-      <p class="sub">Укажите, сколько нужно каждой позиции. Под названием указано, сколько всего есть на складе.</p>
+      <p class="sub">Сначала укажите даты мероприятия: покажем, что свободно на эти дни.</p>
+      <div class="card">
+        <div class="field"><label>Дата начала <span class="req">*</span></label><input id="d1" type="date" min="${t}"></div>
+        <div class="field" style="margin:0"><label>Дата окончания <span class="req">*</span></label><input id="d2" type="date" min="${t}"></div>
+      </div>
+      <button class="btn">Показать свободное оборудование</button>`;
+    const d1 = el.querySelector('#d1'), d2 = el.querySelector('#d2'), btn = el.querySelector('.btn');
+    d1.onchange = () => { d2.min = d1.value || t; if (!d2.value || d2.value < d1.value) d2.value = d1.value; };
+    btn.onclick = async () => {
+      if (!d1.value) return toast('Укажите дату начала');
+      if (!d2.value) return toast('Укажите дату окончания');
+      if (d2.value < d1.value) return toast('Дата окончания раньше даты начала');
+      btn.disabled = true; btn.textContent = 'Проверяем склад…';
+      const r = await api('/api/event-availability', { start: d1.value, end: d2.value });
+      btn.disabled = false; btn.textContent = 'Показать свободное оборудование';
+      if (!r.ok) return toast(r.error || 'Не удалось загрузить остатки');
+      go('eventEquip', { start: d1.value, end: d2.value, items: r.items });
+    };
+  },
+
+  // Шаг 2: выбор оборудования и количества (можно несколько позиций)
+  eventEquip(el, { start, end, items }) {
+    const cart = {};
+    const dates = start === end ? ruDate(start) : `${ruDate(start)} — ${ruDate(end)}`;
+    el.innerHTML = `<h2>🎉 Оборудование</h2><div class="chip">📅 ${dates}</div>
+      <p class="sub">Под названием указано, сколько свободно на эти даты.</p>
       <div class="card eq-list"></div>
       <button class="btn sticky-next">Далее</button>`;
     const list = el.querySelector('.eq-list'), next = el.querySelector('.sticky-next');
-    const total = () => Object.values(cart).filter(n => n > 0).length;
-    const upd = () => { const k = total(); next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
-    C.eventEquipment.forEach(it => {
-      const r = document.createElement('div'); r.className = 'eq-row';
-      r.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>есть: ${it.stock.toLocaleString('ru-RU')}</small></div>
-        <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.stock}" inputmode="numeric" value="${cart[it.id] || 0}"><button class="qbtn" data-d="1">+</button></div>`;
+    const upd = () => { const k = Object.values(cart).filter(n => n > 0).length; next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
+    items.forEach(it => {
+      const r = document.createElement('div'); r.className = 'eq-row' + (it.available ? '' : ' busy');
+      const note = it.available ? `свободно: ${it.available.toLocaleString('ru-RU')}${it.booked ? ` из ${it.stock.toLocaleString('ru-RU')}` : ''}` : 'занято на эти даты';
+      r.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>${note}</small></div>
+        <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.available}" inputmode="numeric" value="0"><button class="qbtn" data-d="1">+</button></div>`;
       const inp = r.querySelector('input');
+      r.querySelectorAll('button, input').forEach(x => x.disabled = !it.available);
       const set = v => {
-        v = Math.max(0, Math.min(it.stock, parseInt(v, 10) || 0));
-        if ((parseInt(inp.value, 10) || 0) > it.stock) toast(`${it.name}: на складе только ${it.stock}`);
+        v = parseInt(v, 10) || 0;
+        if (v > it.available) toast(`${it.name}: свободно только ${it.available}`);
+        v = Math.max(0, Math.min(it.available, v));
         inp.value = v; cart[it.id] = v; r.classList.toggle('on', v > 0); upd();
       };
       r.querySelectorAll('.qbtn').forEach(b => b.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(b.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
       inp.onchange = () => set(inp.value);
-      set(inp.value);
       list.appendChild(r);
     });
     next.onclick = () => {
-      const chosen = C.eventEquipment.filter(it => cart[it.id] > 0).map(it => ({ name: it.name, qty: cart[it.id] }));
+      const chosen = items.filter(it => cart[it.id] > 0).map(it => ({ id: it.id, name: it.name, qty: cart[it.id] }));
       if (!chosen.length) return toast('Выберите хотя бы одну позицию');
-      go('eventBookForm', { chosen });
+      go('eventBookForm', { start, end, chosen });
     };
   },
 
-  // Шаг 2: данные мероприятия
-  eventBookForm(el, { chosen }) {
-    const eq = chosen.map(c => `${c.name} × ${c.qty.toLocaleString('ru-RU')}`).join('\n');
+  // Шаг 3: данные мероприятия
+  eventBookForm(el, { start, end, chosen }) {
     formScreen(el, {
-      title: '🎉 Данные мероприятия', chip: `Позиций: ${chosen.length}`,
+      title: '🎉 Данные мероприятия', chip: `📅 ${start === end ? ruDate(start) : ruDate(start) + ' — ' + ruDate(end)} · позиций: ${chosen.length}`,
       fields: C.eventBookFields,
       uploads: [],
-      report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Оборудование': '\n' + eq } },
+      report: { title: '🎉 EVENT · Бронирование оборудования', fields: {},
+        eventBooking: { start, end, items: chosen.map(c => ({ id: c.id, qty: c.qty })) } },
     });
   },
 
@@ -544,7 +570,7 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
     try {
       const files = [];
       uploads.forEach((u, i) => picked[i].forEach(f => files.push({ file: f, label: u.label })));
-      const reportId = await submitReport({ title: report.title, doc: report.doc, fields: data }, files);
+      const reportId = await submitReport({ ...report, fields: data }, files);
       stack.pop(); go('success', { reportId });
     } catch (e) {
       tg?.HapticFeedback?.notificationOccurred('error');

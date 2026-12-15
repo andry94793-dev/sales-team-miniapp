@@ -226,3 +226,5 @@ textarea { min-height: 80px; resize: vertical; }
 .eq-qty .qbtn { width: 34px; height: 34px; padding: 0; }
 .eq-qty input { width: 64px; text-align: center; font-weight: 600; padding: 6px 4px; }
 .sticky-next { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.eq-row.busy { opacity: .45; }
+.eq-row.busy small { color: #dc2626; opacity: 1; }
