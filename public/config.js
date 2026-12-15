@@ -94,6 +94,9 @@ window.APP_CONFIG = {
     { key: 'Количество', type: 'number', required: true, placeholder: 'шт.' },
     { key: 'Комментарий', type: 'textarea' },
   ],
+  // Ключ JavaScript API Яндекс Карт (developer.tech.yandex.ru). Пусто — карта OpenStreetMap.
+  yandexMapsKey: '',
+
   // Кнопка SAP в Musketeer team
   sapUrl: 'https://redbull.eu10.sapanalytics.cloud/sap/fpa/ui/app.html#/home',
 

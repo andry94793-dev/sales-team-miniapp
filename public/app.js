@@ -143,7 +143,7 @@ const screens = {
 
     const showGeo = () => {
       info.hidden = false;
-      const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
+      const url = mapUrl(geo);
       info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`;
     };
     el.querySelector('#gGeoText').oninput = e => {
@@ -190,7 +190,7 @@ const screens = {
         'Название точки': name,
         'Юридическое название': legal,
         'Дата': ruDate(date),
-        'Геолокация': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — https://maps.google.com/?q=${geo.lat},${geo.lon}`,
+        'Геолокация': `${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} — ${mapUrl(geo)}`,
       };
       picked.forEach(o => { fields[o.name] = `✅ −${o.discount}%`; });
       fields['Итоговая скидка'] = `−${sum}%`;
@@ -634,7 +634,7 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
         if (p) { geo = p; show(); tg?.HapticFeedback?.notificationOccurred('success'); }
       };
       const btn = w.querySelector('.gps'), txt = w.querySelector('input'), info = w.querySelector('.geo-info');
-      const show = () => { info.hidden = false; const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
+      const show = () => { info.hidden = false; const url = mapUrl(geo);
         info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`; };
       btn.onclick = async () => {
         btn.disabled = true; btn.textContent = 'Определяем местоположение…';
@@ -686,7 +686,7 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
       if (getGeo) {
         const g = getGeo();
         if (def.required && !g) { inp.focus(); return toast(`Отправьте: ${k}`); }
-        if (g) { location = g; data[k] = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} — https://maps.google.com/?q=${g.lat},${g.lon}`; }
+        if (g) { location = g; data[k] = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} — ${mapUrl(g)}`; }
         continue;
       }
       const v = inp.value.trim();
@@ -769,6 +769,53 @@ function getLocation() {
 }
 
 // Координаты из текста: «41.31, 69.24» или ссылка Google/Yandex/2GIS/Apple
+// Ссылка на точку в Яндекс Картах (широта/долгота → pt=долгота,широта)
+function mapUrl(g) { return `https://yandex.uz/maps/?pt=${g.lon},${g.lat}&z=17&l=map`; }
+
+// Яндекс Карты (JS API 2.1). Ключ: C.yandexMapsKey. Без ключа — запасная карта OpenStreetMap.
+let ymapsReady;
+function loadYmaps() {
+  return ymapsReady ||= new Promise((res, rej) => {
+    const js = document.createElement('script');
+    js.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(C.yandexMapsKey)}&lang=ru_RU`;
+    js.onload = () => window.ymaps.ready(() => res(window.ymaps));
+    js.onerror = () => { ymapsReady = null; rej(new Error('Не удалось загрузить Яндекс Карты')); };
+    document.head.appendChild(js);
+  });
+}
+
+async function pickOnYandex(initial) {
+  let ym;
+  try { ym = await loadYmaps(); } catch (e) { toast(e.message); return null; }
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'map-ov';
+    ov.innerHTML = `<div class="map-top"><div class="map-hint">Найдите место через поиск или нажмите на карту, чтобы поставить точку</div></div>
+      <div class="map-box" id="ymap"></div>
+      <div class="map-bottom"><button class="btn ghost cancel">Отмена</button><button class="btn ok" disabled>Готово</button></div>`;
+    document.body.appendChild(ov);
+    const start = initial ? [initial.lat, initial.lon] : [41.3111, 69.2797]; // Ташкент
+    const map = new ym.Map('ymap', { center: start, zoom: initial ? 16 : 12, controls: ['zoomControl', 'searchControl', 'typeSelector'] },
+      { searchControlProvider: 'yandex#search' });
+    let mark = null, picked = initial || null;
+    const ok = ov.querySelector('.ok'), hint = ov.querySelector('.map-hint');
+    const place = (lat, lon) => {
+      picked = { lat, lon };
+      if (mark) mark.geometry.setCoordinates([lat, lon]);
+      else { mark = new ym.Placemark([lat, lon], {}, { preset: 'islands#redDotIcon' }); map.geoObjects.add(mark); }
+      ok.disabled = false; hint.textContent = `Точка: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    };
+    if (initial) place(initial.lat, initial.lon);
+    map.events.add('click', e => { const [lat, lon] = e.get('coords'); place(lat, lon); });
+    const sc = map.controls.get('searchControl');
+    sc.events.add('resultselect', e => {
+      sc.getResult(e.get('index')).then(r => { const [lat, lon] = r.geometry.getCoordinates(); place(lat, lon); });
+    });
+    const close = v => { map.destroy(); ov.remove(); resolve(v); };
+    ov.querySelector('.cancel').onclick = () => close(null);
+    ok.onclick = () => close(picked);
+  });
+}
+
 // Карта для выбора точки вручную (OpenStreetMap + поиск по адресу). Leaflet грузится только при открытии.
 let leafletReady;
 function loadLeaflet() {
@@ -781,6 +828,7 @@ function loadLeaflet() {
 }
 
 async function pickOnMap(initial) {
+  if (C.yandexMapsKey) return pickOnYandex(initial);
   let L;
   try { L = await loadLeaflet(); } catch (e) { toast(e.message); return null; }
   return new Promise(resolve => {
@@ -836,7 +884,7 @@ function parseCoords(text) {
   const t = decodeURIComponent(String(text || ''));
   const pairs = [
     /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,              // google .../@41.3,69.2
-    /[?&](?:q|ll|query|sll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+    /[?&](?:q|ll|query|sll|pt|whatshere\[point\])=(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/,
     /(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/,      // просто два числа
   ];
   for (const re of pairs) {
@@ -844,7 +892,7 @@ function parseCoords(text) {
     if (m) {
       let lat = +m[1], lon = +m[2];
       // Яндекс пишет ll=долгота,широта
-      if (/yandex/.test(t) && /[?&]ll=/.test(t)) [lat, lon] = [lon, lat];
+      if (/yandex|ya\.ru/.test(t) && /[?&](ll|pt|whatshere\[point\])=/.test(t)) [lat, lon] = [lon, lat];
       if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return { lat, lon };
     }
   }
