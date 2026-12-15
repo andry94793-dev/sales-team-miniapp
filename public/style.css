@@ -254,3 +254,10 @@ textarea { min-height: 80px; resize: vertical; }
 .ev-chart.c1 .bar i { background: #db0a40; }
 .bar .v { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; min-height: 14px; }
 .bar em { font-style: normal; font-size: 11px; opacity: .6; margin-top: 4px; color: var(--text); }
+.sap-hero { border-radius: var(--radius); padding: 26px 20px; margin-bottom: 14px; color: #fff; text-align: center;
+  background: linear-gradient(135deg, #0a6ed1 0%, #0040b0 60%, #1b1464 100%); box-shadow: 0 8px 24px rgba(10,110,209,.35); }
+.sap-logo { display: inline-block; font-size: 28px; font-weight: 900; line-height: 1; letter-spacing: 1px; padding: 10px 18px 10px 14px; margin-bottom: 12px;
+  background: linear-gradient(180deg, #19a2ff, #0070f2); clip-path: polygon(0 0, 100% 0, 78% 100%, 0 100%); }
+.sap-hero b { display: block; font-size: 22px; } .sap-hero span { display: block; margin-top: 4px; opacity: .85; font-size: 14px; }
+.sap-tips { display: grid; gap: 10px; font-size: 14px; line-height: 1.4; margin-top: 14px; }
+.sap-tips b { font-size: 16px; }

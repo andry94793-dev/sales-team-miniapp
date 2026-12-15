@@ -529,7 +529,24 @@ const screens = {
       <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
-    el.querySelector('#sap').onclick = () => (tg?.openLink ? tg.openLink(C.sapUrl) : window.open(C.sapUrl, '_blank'));
+    el.querySelector('#sap').onclick = () => go('sap');
+  },
+
+  // SAP Analytics Cloud: открывается в браузере телефона (нужен корпоративный вход)
+  sap(el) {
+    el.innerHTML = `
+      <div class="sap-hero"><div class="sap-logo">SAP</div><b>Analytics Cloud</b><span>Отчёты и дашборды Red Bull</span></div>
+      <button class="btn sap-go">Открыть SAP Analytics Cloud ↗</button>
+      <div class="card sap-tips">
+        <b>Как это работает</b>
+        <div>🔐 SAP откроется в браузере. В первый раз войдите под рабочей учётной записью Red Bull, дальше браузер запомнит вход.</div>
+        <div>📌 Чтобы открывать SAP в одно касание, в браузере нажмите «Поделиться» → «На экран Домой» (iPhone) или ⋮ → «Добавить на главный экран» (Android).</div>
+        <div>🔄 Вернуться в мини-апп можно через Telegram.</div>
+      </div>`;
+    el.querySelector('.sap-go').onclick = () => {
+      tg?.HapticFeedback?.impactOccurred('light');
+      if (tg?.openLink) tg.openLink(C.sapUrl, { try_instant_view: false }); else window.open(C.sapUrl, '_blank');
+    };
   },
 
   success(el, { reportId, note }) {

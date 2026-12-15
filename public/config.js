@@ -95,7 +95,7 @@ window.APP_CONFIG = {
     { key: 'Комментарий', type: 'textarea' },
   ],
   // Кнопка SAP в Musketeer team
-  sapUrl: 'https://redbull.eu10.sapanalytics.cloud/sap/fpa/ui/app.html#/story2&/s2/FE901182E40F4D86AA16491A344970A9/?mode=view',
+  sapUrl: 'https://redbull.eu10.sapanalytics.cloud/sap/fpa/ui/app.html#/home',
 
   // Отделы, которые бронируют оборудование в Event
   eventDepartments: ['ONP', 'Marketing'],
