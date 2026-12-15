@@ -55,7 +55,7 @@ const screens = {
       <button class="big musk" data-go="muskLock"><div class="ico pic"><img src="img/icon-musketeer.png" alt=""></div><div><b>Musketeer team</b><span>Отчёты команды Musketeer</span></div></button>
       <button class="ev-banner" data-go="event"><span class="lights"></span><b>EVENTS &amp; FESTIVALS</b><span>Мероприятия и фестивали</span></button>
       <button class="big uni" data-go="university"><div class="ico pic"><img src="img/icon-university.png" alt=""></div><div><b>UNIVERSITY EXECUTION</b><span>Работа с университетами</span></div></button>
-      <button class="banner-btn" data-go="cocktails"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
+`;
     bindGo(el);
   },
 
@@ -594,10 +594,12 @@ const screens = {
       <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
       <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
       <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
-      <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>`;
+      <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>
+      <button class="banner-btn" id="cb" style="margin-top:12px"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
     el.querySelector('#sap').onclick = () => go('sap');
+    el.querySelector('#cb').onclick = () => go('cocktails');
   },
 
   // SAP Analytics Cloud: открывается в браузере телефона (нужен корпоративный вход)
