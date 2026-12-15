@@ -269,3 +269,5 @@ button.ev-ann:active { transform: scale(.98); }
 .eq-row.other { align-items: flex-end; }
 .eq-row.other .eq-name { flex: 1; min-width: 0; }
 .other-name { margin-top: 6px; padding: 8px 10px; font-size: 14px; width: 100%; }
+.ev-meta .field { margin: 0; }
+.ev-meta .field label { font-size: 13px; }

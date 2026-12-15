@@ -346,49 +346,68 @@ const screens = {
     if (!r.ok) { el.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
     const b = r.booking, cart = Object.fromEntries((b.items || []).filter(i => i.id !== 'other').map(i => [i.id, i.qty]));
     const other = (b.items || []).find(i => i.id === 'other');
+    const mine = String(b.userId) === String(user?.id);
     el.innerHTML = `<h2>🎉 ${esc(b.title || 'Мероприятие')}</h2>
       <div class="card ev-meta">
-        <div>🛠 Монтаж: <b>${ruDT(b.start)}</b></div>
-        <div>📦 Демонтаж: <b>${ruDT(b.end)}</b></div>
+        <div class="field"><label>🛠 Монтаж</label><input id="m1" type="datetime-local" value="${b.start}"></div>
+        <div class="field"><label>📦 Демонтаж</label><input id="m2" type="datetime-local" value="${b.end}"></div>
         ${b.dept ? `<div>🏢 Отдел: <b>${esc(b.dept)}</b></div>` : ''}
         ${b.userName ? `<div>👤 Бронировал: <b>${esc(b.userName)}</b></div>` : ''}
       </div>
-      <p class="sub">Оборудование: измените количество, добавьте или уберите позиции. Под названием указано, сколько можно взять.</p>
+      <p class="sub">Оборудование: измените количество, добавьте или уберите позиции. Под названием указано, сколько можно взять на это время.</p>
       <div class="card eq-list"></div>
       <button class="btn sticky-next save">Сохранить изменения</button>
-      ${String(b.userId) === String(user?.id) ? '<button class="btn ghost danger cancel-ev">❌ Отменить мероприятие</button>'
+      ${mine ? '<button class="btn ghost danger cancel-ev">❌ Отменить мероприятие</button>'
         : `<p class="sub" style="text-align:center;margin-top:10px">Отменить мероприятие может только ${esc(b.userName || 'тот, кто его создал')}</p>`}`;
-    const list = el.querySelector('.eq-list');
-    const items = [...r.items].sort((x, y) => (cart[y.id] ? 1 : 0) - (cart[x.id] ? 1 : 0));
-    items.forEach(it => {
-      const row = document.createElement('div'); row.className = 'eq-row';
-      row.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>можно: ${it.available.toLocaleString('ru-RU')}</small></div>
-        <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.available}" inputmode="numeric" value="${cart[it.id] || 0}"><button class="qbtn" data-d="1">+</button></div>`;
-      const inp = row.querySelector('input');
-      if (!it.available) { row.classList.add('busy'); row.querySelectorAll('button, input').forEach(x => x.disabled = true); row.querySelector('small').textContent = 'занято в это время'; }
-      const set = v => {
-        v = parseInt(v, 10) || 0;
-        if (v > it.available) toast(`${it.name}: можно только ${it.available}`);
-        v = Math.max(0, Math.min(it.available, v));
-        inp.value = v; cart[it.id] = v; row.classList.toggle('on', v > 0);
-      };
-      row.querySelectorAll('.qbtn').forEach(x => x.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(x.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
-      inp.onchange = () => set(inp.value);
-      row.classList.toggle('on', (cart[it.id] || 0) > 0);
-      list.appendChild(row);
-    });
-    list.insertBefore(otherRow(cart, other || {}), other ? list.firstChild : null);
+    const list = el.querySelector('.eq-list'), m1 = el.querySelector('#m1'), m2 = el.querySelector('#m2');
+    let otherState = other || {};
+    const renderList = items => {
+      list.innerHTML = '';
+      const sorted = [...items].sort((x, y) => (cart[y.id] ? 1 : 0) - (cart[x.id] ? 1 : 0));
+      sorted.forEach(it => {
+        const row = document.createElement('div'); row.className = 'eq-row';
+        row.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>можно: ${it.available.toLocaleString('ru-RU')}</small></div>
+          <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.available}" inputmode="numeric" value="${cart[it.id] || 0}"><button class="qbtn" data-d="1">+</button></div>`;
+        const inp = row.querySelector('input');
+        const over = (cart[it.id] || 0) > it.available;
+        if (over) { row.classList.add('busy'); row.querySelector('small').textContent = `на это время можно только ${it.available} — уменьшите`; }
+        else if (!it.available && !cart[it.id]) { row.classList.add('busy'); row.querySelectorAll('button, input').forEach(x => x.disabled = true); row.querySelector('small').textContent = 'занято в это время'; }
+        const set = v => {
+          v = parseInt(v, 10) || 0;
+          if (v > it.available) toast(`${it.name}: можно только ${it.available}`);
+          v = Math.max(0, Math.min(it.available, v));
+          inp.value = v; cart[it.id] = v; row.classList.toggle('on', v > 0); row.classList.remove('busy');
+        };
+        row.querySelectorAll('.qbtn').forEach(x => x.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(x.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
+        inp.onchange = () => set(inp.value);
+        row.classList.toggle('on', (cart[it.id] || 0) > 0);
+        list.appendChild(row);
+      });
+      const hasOther = (cart.other ?? otherState.qty ?? 0) > 0;
+      list.insertBefore(otherRow(cart, { name: cart.otherName ?? otherState.name, qty: cart.other ?? otherState.qty }), hasOther ? list.firstChild : null);
+    };
+    renderList(r.items);
+    const reload = async () => {
+      if (!m1.value || !m2.value) return;
+      if (m2.value <= m1.value) return toast('Демонтаж должен быть позже монтажа');
+      const rr = await api('/api/event-get', { key, start: m1.value, end: m2.value });
+      if (!rr.ok) return toast(rr.error || 'Не удалось проверить склад');
+      renderList(rr.items);
+      if (rr.items.some(it => (cart[it.id] || 0) > it.available)) toast('На новое время часть оборудования занята — уменьшите количество');
+    };
+    m1.onchange = reload; m2.onchange = reload;
     const save = el.querySelector('.save');
     save.onclick = async () => {
-      save.disabled = true; save.textContent = 'Сохраняем…';
+      if (!m1.value || !m2.value || m2.value <= m1.value) return toast('Проверьте монтаж и демонтаж');
       if (cart.other > 0 && !cart.otherName) return toast('Впишите название для «Другое»');
       const items = Object.entries(cart).filter(([id, q]) => !['other', 'otherName', 'onChange'].includes(id) && typeof q === 'number').map(([id, qty]) => ({ id, qty }));
       if (cart.other > 0) items.push({ id: 'other', qty: cart.other, name: cart.otherName });
-      const res = await api('/api/event-update', { key, items });
+      save.disabled = true; save.textContent = 'Сохраняем…';
+      const res = await api('/api/event-update', { key, items, start: m1.value.slice(0, 16), end: m2.value.slice(0, 16) });
       save.disabled = false; save.textContent = 'Сохранить изменения';
       if (!res.ok) return toast(res.error || 'Не удалось сохранить');
       tg?.HapticFeedback?.notificationOccurred('success');
-      toast('Оборудование обновлено'); back();
+      toast('Изменения сохранены'); back();
     };
     if (el.querySelector('.cancel-ev')) el.querySelector('.cancel-ev').onclick = async () => {
       if (!(await confirmDialog(`Отменить мероприятие «${b.title || 'Мероприятие'}»? Забронированное оборудование освободится.`))) return;
