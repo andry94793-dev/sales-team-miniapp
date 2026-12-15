@@ -326,43 +326,43 @@ const screens = {
     bindGo(el);
   },
 
-  // Шаг 1: даты мероприятия (от них зависит, что свободно)
+  // Шаг 1: дата и время монтажа и демонтажа (от них зависит, что свободно)
   eventBook(el) {
-    const t = todayStr();
+    const t = todayStr() + 'T00:00';
     el.innerHTML = `<h2>🎉 Бронирование оборудования</h2>
-      <p class="sub">Сначала укажите даты мероприятия: покажем, что свободно на эти дни.</p>
+      <p class="sub">Укажите монтаж и демонтаж: покажем, что свободно на это время.</p>
       <div class="card">
-        <div class="field"><label>Дата начала <span class="req">*</span></label><input id="d1" type="date" min="${t}"></div>
-        <div class="field" style="margin:0"><label>Дата окончания <span class="req">*</span></label><input id="d2" type="date" min="${t}"></div>
+        <div class="field"><label>Дата и время монтажа <span class="req">*</span></label><input id="d1" type="datetime-local" min="${t}"></div>
+        <div class="field" style="margin:0"><label>Дата и время демонтажа <span class="req">*</span></label><input id="d2" type="datetime-local" min="${t}"></div>
       </div>
       <button class="btn">Показать свободное оборудование</button>`;
     const d1 = el.querySelector('#d1'), d2 = el.querySelector('#d2'), btn = el.querySelector('.btn');
-    d1.onchange = () => { d2.min = d1.value || t; if (!d2.value || d2.value < d1.value) d2.value = d1.value; };
+    d1.onchange = () => { d2.min = d1.value || t; };
     btn.onclick = async () => {
-      if (!d1.value) return toast('Укажите дату начала');
-      if (!d2.value) return toast('Укажите дату окончания');
-      if (d2.value < d1.value) return toast('Дата окончания раньше даты начала');
+      if (!d1.value) return toast('Укажите дату и время монтажа');
+      if (!d2.value) return toast('Укажите дату и время демонтажа');
+      if (d2.value <= d1.value) return toast('Демонтаж должен быть позже монтажа');
       btn.disabled = true; btn.textContent = 'Проверяем склад…';
       const r = await api('/api/event-availability', { start: d1.value, end: d2.value });
       btn.disabled = false; btn.textContent = 'Показать свободное оборудование';
       if (!r.ok) return toast(r.error || 'Не удалось загрузить остатки');
-      go('eventEquip', { start: d1.value, end: d2.value, items: r.items });
+      go('eventEquip', { start: d1.value.slice(0, 16), end: d2.value.slice(0, 16), items: r.items });
     };
   },
 
   // Шаг 2: выбор оборудования и количества (можно несколько позиций)
   eventEquip(el, { start, end, items }) {
     const cart = {};
-    const dates = start === end ? ruDate(start) : `${ruDate(start)} — ${ruDate(end)}`;
+    const dates = `${ruDT(start)} → ${ruDT(end)}`;
     el.innerHTML = `<h2>🎉 Оборудование</h2><div class="chip">📅 ${dates}</div>
-      <p class="sub">Под названием указано, сколько свободно на эти даты.</p>
+      <p class="sub">Под названием указано, сколько свободно с монтажа до демонтажа.</p>
       <div class="card eq-list"></div>
       <button class="btn sticky-next">Далее</button>`;
     const list = el.querySelector('.eq-list'), next = el.querySelector('.sticky-next');
     const upd = () => { const k = Object.values(cart).filter(n => n > 0).length; next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
     items.forEach(it => {
       const r = document.createElement('div'); r.className = 'eq-row' + (it.available ? '' : ' busy');
-      const note = it.available ? `свободно: ${it.available.toLocaleString('ru-RU')}${it.booked ? ` из ${it.stock.toLocaleString('ru-RU')}` : ''}` : 'занято на эти даты';
+      const note = it.available ? `свободно: ${it.available.toLocaleString('ru-RU')}${it.booked ? ` из ${it.stock.toLocaleString('ru-RU')}` : ''}` : 'занято в это время';
       r.innerHTML = `<div class="eq-name">${esc(it.name)}${it.isNew ? ' <span class="eq-new">NEW</span>' : ''}<small>${note}</small></div>
         <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" max="${it.available}" inputmode="numeric" value="0"><button class="qbtn" data-d="1">+</button></div>`;
       const inp = r.querySelector('input');
@@ -399,7 +399,7 @@ const screens = {
   // Шаг 4: форма заявки
   eventBookForm(el, { start, end, chosen, dept }) {
     formScreen(el, {
-      title: '🎉 Заявка на оборудование', chip: `${dept} · 📅 ${start === end ? ruDate(start) : ruDate(start) + ' — ' + ruDate(end)} · позиций: ${chosen.length}`,
+      title: '🎉 Заявка на оборудование', chip: `${dept} · позиций: ${chosen.length}`,
       fields: C.eventBookFields,
       uploads: [],
       report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Отдел': dept },
@@ -602,6 +602,7 @@ async function api(path, body) {
 }
 
 function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
+function ruDT(s) { const [d, t] = String(s).split('T'); return `${ruDate(d)} ${t || ''}`.trim(); }
 function ruDate(d) { const [y, m, dd] = String(d).split('-'); return `${dd}.${m}.${y}`; }
 
 // Разрешение боту писать сотруднику в личку (для напоминаний)
