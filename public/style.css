@@ -266,3 +266,6 @@ button.ev-ann { width: 100%; border: 0; text-align: left; cursor: pointer; font:
 button.ev-ann:active { transform: scale(.98); }
 .ev-ann .arr { color: var(--text); opacity: .4; font-size: 22px; }
 .ev-meta { display: grid; gap: 6px; font-size: 14px; }
+.eq-row.other { align-items: flex-end; }
+.eq-row.other .eq-name { flex: 1; min-width: 0; }
+.other-name { margin-top: 6px; padding: 8px 10px; font-size: 14px; width: 100%; }

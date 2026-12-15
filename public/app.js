@@ -344,7 +344,8 @@ const screens = {
     el.innerHTML = '<div class="card">Загрузка…</div>';
     const r = await api('/api/event-get', { key });
     if (!r.ok) { el.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
-    const b = r.booking, cart = Object.fromEntries((b.items || []).map(i => [i.id, i.qty]));
+    const b = r.booking, cart = Object.fromEntries((b.items || []).filter(i => i.id !== 'other').map(i => [i.id, i.qty]));
+    const other = (b.items || []).find(i => i.id === 'other');
     el.innerHTML = `<h2>🎉 ${esc(b.title || 'Мероприятие')}</h2>
       <div class="card ev-meta">
         <div>🛠 Монтаж: <b>${ruDT(b.start)}</b></div>
@@ -355,7 +356,8 @@ const screens = {
       <p class="sub">Оборудование: измените количество, добавьте или уберите позиции. Под названием указано, сколько можно взять.</p>
       <div class="card eq-list"></div>
       <button class="btn sticky-next save">Сохранить изменения</button>
-      <button class="btn ghost danger cancel-ev">❌ Отменить мероприятие</button>`;
+      ${String(b.userId) === String(user?.id) ? '<button class="btn ghost danger cancel-ev">❌ Отменить мероприятие</button>'
+        : `<p class="sub" style="text-align:center;margin-top:10px">Отменить мероприятие может только ${esc(b.userName || 'тот, кто его создал')}</p>`}`;
     const list = el.querySelector('.eq-list');
     const items = [...r.items].sort((x, y) => (cart[y.id] ? 1 : 0) - (cart[x.id] ? 1 : 0));
     items.forEach(it => {
@@ -375,16 +377,20 @@ const screens = {
       row.classList.toggle('on', (cart[it.id] || 0) > 0);
       list.appendChild(row);
     });
+    list.insertBefore(otherRow(cart, other || {}), other ? list.firstChild : null);
     const save = el.querySelector('.save');
     save.onclick = async () => {
       save.disabled = true; save.textContent = 'Сохраняем…';
-      const res = await api('/api/event-update', { key, items: Object.entries(cart).map(([id, qty]) => ({ id, qty })) });
+      if (cart.other > 0 && !cart.otherName) return toast('Впишите название для «Другое»');
+      const items = Object.entries(cart).filter(([id, q]) => !['other', 'otherName', 'onChange'].includes(id) && typeof q === 'number').map(([id, qty]) => ({ id, qty }));
+      if (cart.other > 0) items.push({ id: 'other', qty: cart.other, name: cart.otherName });
+      const res = await api('/api/event-update', { key, items });
       save.disabled = false; save.textContent = 'Сохранить изменения';
       if (!res.ok) return toast(res.error || 'Не удалось сохранить');
       tg?.HapticFeedback?.notificationOccurred('success');
       toast('Оборудование обновлено'); back();
     };
-    el.querySelector('.cancel-ev').onclick = async () => {
+    if (el.querySelector('.cancel-ev')) el.querySelector('.cancel-ev').onclick = async () => {
       if (!(await confirmDialog(`Отменить мероприятие «${b.title || 'Мероприятие'}»? Забронированное оборудование освободится.`))) return;
       const res = await api('/api/event-cancel', { key });
       if (!res.ok) return toast(res.error || 'Не удалось отменить');
@@ -426,7 +432,7 @@ const screens = {
       <div class="card eq-list"></div>
       <button class="btn sticky-next">Далее</button>`;
     const list = el.querySelector('.eq-list'), next = el.querySelector('.sticky-next');
-    const upd = () => { const k = Object.values(cart).filter(n => n > 0).length; next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
+    const upd = () => { const k = Object.entries(cart).filter(([id, n]) => id !== 'otherName' && typeof n === 'number' && n > 0).length; next.textContent = k ? `Далее · выбрано позиций: ${k}` : 'Далее'; };
     items.forEach(it => {
       const r = document.createElement('div'); r.className = 'eq-row' + (it.available ? '' : ' busy');
       const note = it.available ? `свободно: ${it.available.toLocaleString('ru-RU')}${it.booked ? ` из ${it.stock.toLocaleString('ru-RU')}` : ''}` : 'занято в это время';
@@ -444,8 +450,14 @@ const screens = {
       inp.onchange = () => set(inp.value);
       list.appendChild(r);
     });
+    cart.onChange = upd;
+    list.appendChild(otherRow(cart));
     next.onclick = () => {
       const chosen = items.filter(it => cart[it.id] > 0).map(it => ({ id: it.id, name: it.name, qty: cart[it.id] }));
+      if (cart.other > 0) {
+        if (!cart.otherName) return toast('Впишите название для «Другое»');
+        chosen.push({ id: 'other', name: cart.otherName, qty: cart.other });
+      }
       if (!chosen.length) return toast('Выберите хотя бы одну позицию');
       go('eventDept', { start, end, chosen });
     };
@@ -470,7 +482,7 @@ const screens = {
       fields: C.eventBookFields,
       uploads: [],
       report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Отдел': dept },
-        eventBooking: { start, end, items: chosen.map(c => ({ id: c.id, qty: c.qty })) } },
+        eventBooking: { start, end, items: chosen.map(c => ({ id: c.id, qty: c.qty, ...(c.id === 'other' ? { name: c.name } : {}) })) } },
     });
   },
 
@@ -769,6 +781,22 @@ function getLocation() {
 }
 
 // Координаты из текста: «41.31, 69.24» или ссылка Google/Yandex/2GIS/Apple
+// Строка «Другое» в списке оборудования: название вручную + количество (без лимита склада)
+function otherRow(cart, initial = {}) {
+  const r = document.createElement('div'); r.className = 'eq-row other';
+  r.innerHTML = `<div class="eq-name">Другое<small>впишите, что нужно</small>
+      <input class="other-name" maxlength="100" placeholder="Название оборудования"></div>
+    <div class="eq-qty"><button class="qbtn" data-d="-1">−</button><input type="number" min="0" inputmode="numeric" value="0"><button class="qbtn" data-d="1">+</button></div>`;
+  const name = r.querySelector('.other-name'), inp = r.querySelector('.eq-qty input');
+  name.value = (initial.name || '').replace(/^Другое:\s*/i, '');
+  const set = v => { v = Math.max(0, parseInt(v, 10) || 0); inp.value = v; cart.other = v; cart.otherName = name.value.trim(); r.classList.toggle('on', v > 0); cart.onChange?.(); };
+  r.querySelectorAll('.qbtn').forEach(b => b.onclick = () => { set((parseInt(inp.value, 10) || 0) + Number(b.dataset.d)); tg?.HapticFeedback?.selectionChanged(); });
+  inp.onchange = () => set(inp.value);
+  name.oninput = () => { cart.otherName = name.value.trim(); if (name.value.trim() && !(cart.other > 0)) set(1); };
+  set(initial.qty || 0);
+  return r;
+}
+
 // Ссылка на точку в Яндекс Картах (широта/долгота → pt=долгота,широта)
 function mapUrl(g) { return `https://yandex.uz/maps/?pt=${g.lon},${g.lat}&z=17&l=map`; }
 
