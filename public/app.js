@@ -525,9 +525,11 @@ const screens = {
     el.innerHTML = `
       <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
       <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
-      <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>`;
+      <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
+      <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
+    el.querySelector('#sap').onclick = () => (tg?.openLink ? tg.openLink(C.sapUrl) : window.open(C.sapUrl, '_blank'));
   },
 
   success(el, { reportId, note }) {
