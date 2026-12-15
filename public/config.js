@@ -95,7 +95,7 @@ window.APP_CONFIG = {
     { key: 'Комментарий', type: 'textarea' },
   ],
   // Отделы, которые бронируют оборудование в Event
-  eventDepartments: ['ONP Marketing'],
+  eventDepartments: ['ONP', 'Marketing'],
 
   eventBookFields: [
     { key: 'Название мероприятия', type: 'text', required: true, placeholder: 'Например, City Fest 2027' },
