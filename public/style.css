@@ -241,3 +241,16 @@ textarea { min-height: 80px; resize: vertical; }
 .map-bottom { display: flex; gap: 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
 .map-bottom .btn { margin: 0; }
 .map-bottom .cancel { background: rgba(255,255,255,.15); color: #fff; box-shadow: none; }
+.ev-h { color: #fff; font-size: 17px; margin: 20px 0 10px; }
+.ev-ann { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.ev-date { flex: none; width: 52px; height: 52px; border-radius: 12px; background: linear-gradient(135deg, #db0a40, #7c3aed); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.ev-date b { font-size: 20px; } .ev-date span { font-size: 12px; margin-top: 3px; }
+.ev-info b { display: block; font-size: 15px; color: var(--text); } .ev-info small { font-size: 12px; opacity: .65; color: var(--text); }
+.ev-chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; color: var(--text); }
+.ev-chart-head > b { font-size: 17px; } .ev-chart-head span { font-size: 13px; opacity: .75; } .ev-chart-head span b { font-size: 18px; }
+.bars { display: flex; gap: 8px; align-items: flex-end; height: 110px; }
+.bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.bar i { display: block; width: 100%; min-height: 3px; border-radius: 6px 6px 2px 2px; background: #1d4ed8; }
+.ev-chart.c1 .bar i { background: #db0a40; }
+.bar .v { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; min-height: 14px; }
+.bar em { font-style: normal; font-size: 11px; opacity: .6; margin-top: 4px; color: var(--text); }

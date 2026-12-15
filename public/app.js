@@ -311,19 +311,30 @@ const screens = {
       <div class="grid ev-tabs">
         <button class="tile with-photo" data-go="eventBook"><img class="photo" src="img/event-bar.webp" alt=""><span>Забронировать оборудование</span></button>
       </div>
-      <h2 style="margin-top:18px">Будущее живых мероприятий</h2>
-      <p class="sub">Фестивали, концерты, арены, стадионы, ночная жизнь и гейминг сливаются в одну экосистему, где бренды борются за внимание гостей. Здесь мы выигрываем.</p>
-      <div class="ev-stats">
-        <div><b>7 200+</b><span>мероприятий в год с Red Bull по всему миру</span></div>
-        <div><b>BP27</b><span>больше фестивалей, арен, стадионов и гейминга</span></div>
-      </div>
-      <div class="card ev-points">
-        <div>🎪 Фестивали, ивенты, арены, стадионы и гейминг</div>
-        <div>🤝 Партнёрства с крупными организаторами и локальными промоутерами</div>
-        <div>🥂 Hospitality-площадки, которые дают продажи и новые поводы потребления</div>
-        <div>🚀 Думать масштабнее, двигаться быстрее, работать вместе</div>
-      </div>`;
+      <h3 class="ev-h">📣 Ближайшие мероприятия</h3>
+      <div class="ev-upcoming"><div class="card">Загрузка…</div></div>
+      <h3 class="ev-h">📊 Проведено мероприятий</h3>
+      <div class="ev-charts"></div>`;
     bindGo(el);
+    screens.eventOverview(el);
+  },
+
+  async eventOverview(el) {
+    const up = el.querySelector('.ev-upcoming'), ch = el.querySelector('.ev-charts');
+    const r = await api('/api/event-overview', {});
+    if (!r.ok) { up.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const monthRu = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const dayLabel = s => { const [d] = s.split('T'); const [, m, dd] = d.split('-'); return { day: +dd, mon: monthRu[+m - 1] }; };
+    up.innerHTML = r.upcoming.length ? r.upcoming.map(e => {
+      const a = dayLabel(e.start), same = e.start.slice(0, 10) === e.end.slice(0, 10);
+      return `<div class="ev-ann"><div class="ev-date"><b>${a.day}</b><span>${a.mon}</span></div>
+        <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small></div></div>`;
+    }).join('') : '<div class="card">Пока нет запланированных мероприятий. Они появятся здесь после бронирования оборудования.</div>';
+    ch.innerHTML = r.stats.map((s, i) => {
+      const max = Math.max(1, ...s.months.map(m => m.count));
+      return `<div class="card ev-chart c${i}"><div class="ev-chart-head"><b>${esc(s.dept)}</b><span><b>${s.total}</b> проведено${s.upcoming ? ` · ${s.upcoming} впереди` : ''}</span></div>
+        <div class="bars">${s.months.map(m => `<div class="bar"><span class="v">${m.count || ''}</span><i style="height:${Math.round(m.count / max * 100)}%"></i><em>${monthRu[+m.month.slice(5) - 1]}</em></div>`).join('')}</div></div>`;
+    }).join('');
   },
 
   // Шаг 1: дата и время монтажа и демонтажа (от них зависит, что свободно)
