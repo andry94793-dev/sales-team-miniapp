@@ -533,8 +533,29 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
   el.innerHTML = `<h2>${title}</h2><div class="chip">${esc(chip)}</div>`;
   const card = document.createElement('div'); card.className = 'card';
   const inputs = {};
+  let geo = null;
   fields.forEach(f => {
     const w = document.createElement('div'); w.className = 'field';
+    if (f.type === 'geo') {
+      // Геолокация: кнопка GPS или ссылка на карту / координаты
+      w.innerHTML = `<label>${esc(f.key)}${f.required ? ' <span class="req">*</span>' : ''}</label>
+        <button class="geo-btn" type="button">📍 Отправить локацию</button>
+        <input style="margin-top:8px" placeholder="или вставьте ссылку на карту / координаты">
+        <div class="geo-info" hidden></div>`;
+      const btn = w.querySelector('.geo-btn'), txt = w.querySelector('input'), info = w.querySelector('.geo-info');
+      const show = () => { info.hidden = false; const url = `https://maps.google.com/?q=${geo.lat},${geo.lon}`;
+        info.innerHTML = `✅ ${geo.lat.toFixed(6)}, ${geo.lon.toFixed(6)} · <a href="${url}" target="_blank">на карте</a>`; };
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = 'Определяем местоположение…';
+        try { geo = await getLocation(); show(); btn.textContent = '📍 Обновить локацию'; tg?.HapticFeedback?.notificationOccurred('success'); }
+        catch (e) { toast(e.message); btn.textContent = '📍 Отправить локацию'; }
+        btn.disabled = false;
+      };
+      txt.oninput = () => { const p = parseCoords(txt.value); if (p) { geo = p; show(); } };
+      inputs[f.key] = { el: txt, def: f, geo: () => geo };
+      card.appendChild(w);
+      return;
+    }
     const tag = f.type === 'textarea' ? 'textarea' : 'input';
     w.innerHTML = `<label>${esc(f.key)}${f.required ? ' <span class="req">*</span>' : ''}</label>
       <${tag} ${tag === 'input' ? `type="${f.type || 'text'}"` : ''} placeholder="${esc(f.placeholder || '')}"></${tag}>`;
@@ -569,7 +590,14 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
 
   btn.onclick = async () => {
     const data = { ...report.fields };
-    for (const [k, { el: inp, def }] of Object.entries(inputs)) {
+    let location;
+    for (const [k, { el: inp, def, geo: getGeo }] of Object.entries(inputs)) {
+      if (getGeo) {
+        const g = getGeo();
+        if (def.required && !g) { inp.focus(); return toast(`Отправьте: ${k}`); }
+        if (g) { location = g; data[k] = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} — https://maps.google.com/?q=${g.lat},${g.lon}`; }
+        continue;
+      }
       const v = inp.value.trim();
       if (def.required && !v) { inp.focus(); return toast(`Заполните поле «${k}»`); }
       data[k] = def.type === 'date' && v ? ruDate(v) : v;
@@ -582,7 +610,7 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
     try {
       const files = [];
       uploads.forEach((u, i) => picked[i].forEach(f => files.push({ file: f, label: u.label })));
-      const reportId = await submitReport({ ...report, fields: data }, files);
+      const reportId = await submitReport({ ...report, fields: data, ...(location ? { location } : {}) }, files);
       stack.pop(); go('success', { reportId });
     } catch (e) {
       tg?.HapticFeedback?.notificationOccurred('error');
