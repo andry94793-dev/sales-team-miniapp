@@ -327,7 +327,8 @@ const screens = {
     up.innerHTML = r.upcoming.length ? r.upcoming.map(e => {
       const a = dayLabel(e.start), same = e.start.slice(0, 10) === e.end.slice(0, 10);
       return `<button class="ev-ann" data-key="${esc(e.key)}"><div class="ev-date"><b>${a.day}</b><span>${a.mon}</span></div>
-        <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small></div>
+        <div class="ev-info"><b>${esc(e.title)}</b><small>${same ? ruDT(e.start) + ' – ' + e.end.slice(11) : ruDT(e.start) + ' → ' + ruDT(e.end)}${e.dept ? ' · ' + esc(e.dept) : ''}</small>
+        <span class="ev-st ${e.accepted ? 'ok' : 'wait'}">${e.accepted ? '✅ В работе: ' + esc(e.accepted) : '⏳ Ждёт подтверждения'}</span></div>
         <span class="arr">›</span></button>`;
     }).join('') : '<div class="card">Пока нет запланированных мероприятий. Они появятся здесь после бронирования оборудования.</div>';
     up.querySelectorAll('.ev-ann').forEach(b => b.onclick = () => go('eventDetail', { key: b.dataset.key }));
@@ -352,6 +353,7 @@ const screens = {
         <div class="field"><label>📦 Демонтаж</label><input id="m2" type="datetime-local" value="${b.end}"></div>
         ${b.dept ? `<div>🏢 Отдел: <b>${esc(b.dept)}</b></div>` : ''}
         ${b.userName ? `<div>👤 Бронировал: <b>${esc(b.userName)}</b></div>` : ''}
+        <div>${b.accepted ? `✅ Принято в работу: <b>${esc(b.accepted.name)}</b>` : '⏳ Ещё не принято в работу'}</div>
       </div>
       <p class="sub">Оборудование: измените количество, добавьте или уберите позиции. Под названием указано, сколько можно взять на это время.</p>
       <div class="card eq-list"></div>
