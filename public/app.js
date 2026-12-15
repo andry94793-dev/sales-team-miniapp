@@ -380,17 +380,29 @@ const screens = {
     next.onclick = () => {
       const chosen = items.filter(it => cart[it.id] > 0).map(it => ({ id: it.id, name: it.name, qty: cart[it.id] }));
       if (!chosen.length) return toast('Выберите хотя бы одну позицию');
-      go('eventBookForm', { start, end, chosen });
+      go('eventDept', { start, end, chosen });
     };
   },
 
-  // Шаг 3: данные мероприятия
-  eventBookForm(el, { start, end, chosen }) {
+  // Шаг 3: выбор отдела, только потом форма заявки
+  eventDept(el, { start, end, chosen }) {
+    el.innerHTML = `<h2>🎉 Данные мероприятия</h2><p class="sub">Выберите отдел</p><div class="depts"></div>`;
+    const box = el.querySelector('.depts');
+    C.eventDepartments.forEach(d => {
+      const b = document.createElement('button'); b.className = 'row';
+      b.innerHTML = `<span class="ico">🏢</span><span class="t">${esc(d)}</span><span class="arr">›</span>`;
+      b.onclick = () => go('eventBookForm', { start, end, chosen, dept: d });
+      box.appendChild(b);
+    });
+  },
+
+  // Шаг 4: форма заявки
+  eventBookForm(el, { start, end, chosen, dept }) {
     formScreen(el, {
-      title: '🎉 Данные мероприятия', chip: `📅 ${start === end ? ruDate(start) : ruDate(start) + ' — ' + ruDate(end)} · позиций: ${chosen.length}`,
+      title: '🎉 Заявка на оборудование', chip: `${dept} · 📅 ${start === end ? ruDate(start) : ruDate(start) + ' — ' + ruDate(end)} · позиций: ${chosen.length}`,
       fields: C.eventBookFields,
       uploads: [],
-      report: { title: '🎉 EVENT · Бронирование оборудования', fields: {},
+      report: { title: '🎉 EVENT · Бронирование оборудования', fields: { 'Отдел': dept },
         eventBooking: { start, end, items: chosen.map(c => ({ id: c.id, qty: c.qty })) } },
     });
   },
