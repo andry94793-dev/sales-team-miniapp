@@ -37,9 +37,27 @@ function render() {
   const el = document.createElement('div');
   el.className = 'screen';
   screens[name](el, params);
+  track(name);
   app.appendChild(el);
   stack.length > 1 ? tg?.BackButton.show() : tg?.BackButton.hide();
 }
+
+// ---------- учёт посещений (статистику видит только владелец через /stats в боте) ----------
+const seen = { open: true, screens: [] };
+let seenTimer = null;
+function track(name) {
+  seen.screens.push(name);
+  clearTimeout(seenTimer);
+  seenTimer = setTimeout(flushTrack, seen.open ? 1500 : 4000);
+}
+function flushTrack() {
+  clearTimeout(seenTimer);
+  if (!tg?.initData || (!seen.open && !seen.screens.length)) return;
+  const body = JSON.stringify({ initData: tg.initData, open: seen.open, screens: seen.screens.splice(0) });
+  seen.open = false;
+  fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTrack(); });
 
 // ---------- экраны ----------
 const screens = {
