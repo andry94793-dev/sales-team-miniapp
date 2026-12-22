@@ -86,16 +86,30 @@ const screens = {
     bindGo(el);
   },
 
-  fridges(el, { team = 'vip', removal = false } = {}) {
-    el.innerHTML = removal
+  fridges(el, { team = 'vip', removal = false, repair = false } = {}) {
+    el.innerHTML = repair
+      ? `<h2>🔧 Ремонт холодильника</h2><p class="sub">Выберите модель, которую нужно отремонтировать</p><div class="grid"></div>`
+      : removal
       ? `<h2>📦 Забрать холодильник</h2><p class="sub">Выберите модель, которую нужно снять с точки</p><div class="grid"></div>`
       : `<h2>🧊 Visibility</h2><p class="sub">Выберите модель холодильника</p>
-        <button class="row" id="pick"><span class="ico">📦</span><span class="t">Забрать холодильник<small>Запрос на снятие оборудования с точки</small></span><span class="arr">›</span></button>
+        <button class="row" id="pick"><span class="ico">📦</span><span class="t">Забрать холодильник<small>Запрос на снятие оборудования с точки</small></span><span class="arr">›</span></button>${team === 'musk' ? `
+        <button class="row" id="repair"><span class="ico">🔧</span><span class="t">Ремонт холодильника<small>Заявка на ремонт оборудования</small></span><span class="arr">›</span></button>` : ''}
         <p class="sub" style="margin-top:14px">Поставить холодильник</p><div class="grid"></div>`;
     el.querySelector('#pick')?.addEventListener('click', () => go('fridges', { team, removal: true }));
+    el.querySelector('#repair')?.addEventListener('click', () => go('fridges', { team, repair: true }));
     const grid = el.querySelector('.grid');
     const models = team === 'musk' ? C.musketeerFridgeModels : C.fridgeModels;
-    models.forEach(m => grid.appendChild(tile(m, () => go(removal ? 'removalForm' : 'visForm', { model: m, team }))));
+    models.forEach(m => grid.appendChild(tile(m, () => go(repair ? 'repairForm' : removal ? 'removalForm' : 'visForm', { model: m, team }))));
+  },
+
+  repairForm(el, { model, team = 'musk' }) {
+    const section = team === 'musk' ? '⚔️ MUSKETEER TEAM' : '👑 VIP PROGRAMM';
+    formScreen(el, {
+      title: '🔧 Заявка на ремонт', chip: `${model.icon} ${model.name}`,
+      fields: C.repairFields,
+      uploads: [{ label: 'Фото холодильника и поломки', hint: 'Общий вид и что сломано, можно несколько фото', accept: 'image/*', required: true, multiple: true }],
+      report: { title: `${section} · Ремонт холодильника`, repair: true, fields: { 'Модель холодильника': model.name } },
+    });
   },
 
   removalForm(el, { model, team = 'vip' }) {
