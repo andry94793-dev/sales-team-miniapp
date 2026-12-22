@@ -713,6 +713,13 @@ function formScreen(el, { title, chip, fields, uploads, report }) {
       card.appendChild(w);
       return;
     }
+    if (f.type === 'select') {
+      w.innerHTML = `<label>${esc(f.key)}${f.required ? ' <span class="req">*</span>' : ''}</label>
+        <select>${f.options.map(o => `<option value="${esc(o)}">${esc(o || '— не выбрано —')}</option>`).join('')}</select>`;
+      inputs[f.key] = { el: w.querySelector('select'), def: f };
+      card.appendChild(w);
+      return;
+    }
     const tag = f.type === 'textarea' ? 'textarea' : 'input';
     w.innerHTML = `<label>${esc(f.key)}${f.required ? ' <span class="req">*</span>' : ''}</label>
       <${tag} ${tag === 'input' ? `type="${f.type || 'text'}"` : ''} placeholder="${esc(f.placeholder || '')}"></${tag}>`;

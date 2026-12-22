@@ -51,16 +51,25 @@ window.APP_CONFIG = {
     { key: 'Условия размещения', type: 'text', value: 'Согласно стандартам компании Red Bull' },
   ],
 
-  // Заявка «Ремонт холодильника» (Musketeer team)
+  // Заявка «Ремонт холодильника» (Musketeer team) — колонки бланка «Заявка на ремонт»
   repairFields: [
-    { key: 'Ф.И.О.', type: 'text', required: true, prefill: 'userName' },
-    { key: 'Название точки', type: 'text', required: true, placeholder: 'Например, SPLETNI BAR' },
-    { key: 'Юридическое название', type: 'text', placeholder: 'ИП, ООО или MCHJ' },
-    { key: 'Адрес', type: 'text', required: true, placeholder: 'Район, улица, дом' },
+    { key: 'Название точки', type: 'text', required: true, placeholder: 'Заказчик, например SPLETNI BAR' },
+    { key: 'Область', type: 'text', required: true, value: 'Ташкент' },
+    { key: 'Город, населенный пункт', type: 'text', required: true, value: 'Ташкент' },
+    { key: 'Адрес', type: 'text', required: true, placeholder: 'Адрес обслуживания: район, улица, дом' },
     { key: 'Локация', type: 'geo' },
-    { key: 'Серийный номер', type: 'text', placeholder: 'Наклейка на задней стенке, если видно' },
-    { key: 'Что сломалось', type: 'textarea', required: true, placeholder: 'Например, не охлаждает, не горит подсветка, сломана дверца' },
-    { key: 'Контакт на точке', type: 'text', required: true, placeholder: 'Имя, телефон' },
+    { key: 'Контактное лицо', type: 'text', required: true, placeholder: 'Кто встретит мастера на точке' },
+    { key: 'Телефон', type: 'tel', required: true, placeholder: '+998 __ ___ __ __' },
+    { key: 'Характер поломки', type: 'textarea', required: true, placeholder: 'Например: не охлаждает, не горит подсветка, сломана дверца' },
+    { key: 'Срочность', type: 'select', required: true, options: ['Срочно', 'Обычная', 'Не срочно'] },
+    { key: 'Гарантия', type: 'select', options: ['', 'Да', 'Нет', 'Не знаю'] },
+    { key: 'Владелец оборудования', type: 'text', value: 'Red Bull' },
+    { key: 'Бренд/Логотип', type: 'text', value: 'Red Bull' },
+    { key: 'Завод-изготовитель', type: 'text', placeholder: 'Если известно' },
+    { key: 'Заводской номер', type: 'text', placeholder: 'Наклейка на задней стенке' },
+    { key: 'Инвентарный номер', type: 'text', placeholder: 'Если есть' },
+    { key: 'Месяц, год изготовления', type: 'text', placeholder: 'Например, 03.2021' },
+    { key: 'Дополнительная информация', type: 'textarea', placeholder: 'Время работы точки, доп. номера представителей и т. д.' },
   ],
 
   // Анкета «Забрать холодильник» (бланк «Запрос на СНЯТИЕ POS оборудования»)
