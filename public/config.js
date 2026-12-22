@@ -51,6 +51,18 @@ window.APP_CONFIG = {
     { key: 'Условия размещения', type: 'text', value: 'Согласно стандартам компании Red Bull' },
   ],
 
+  // Заявка «Ремонт холодильника» (Musketeer team)
+  repairFields: [
+    { key: 'Ф.И.О.', type: 'text', required: true, prefill: 'userName' },
+    { key: 'Название точки', type: 'text', required: true, placeholder: 'Например, SPLETNI BAR' },
+    { key: 'Юридическое название', type: 'text', placeholder: 'ИП, ООО или MCHJ' },
+    { key: 'Адрес', type: 'text', required: true, placeholder: 'Район, улица, дом' },
+    { key: 'Локация', type: 'geo' },
+    { key: 'Серийный номер', type: 'text', placeholder: 'Наклейка на задней стенке, если видно' },
+    { key: 'Что сломалось', type: 'textarea', required: true, placeholder: 'Например, не охлаждает, не горит подсветка, сломана дверца' },
+    { key: 'Контакт на точке', type: 'text', required: true, placeholder: 'Имя, телефон' },
+  ],
+
   // Анкета «Забрать холодильник» (бланк «Запрос на СНЯТИЕ POS оборудования»)
   removalFields: [
     { key: 'Ф.И.О.', type: 'text', required: true, prefill: 'userName' },
