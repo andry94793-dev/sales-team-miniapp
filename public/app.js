@@ -89,7 +89,7 @@ const screens = {
     formScreen(el, {
       title: '🔧 Заявка на ремонт', chip: `${model.icon} ${model.name}`,
       fields: C.repairFields,
-      uploads: [{ label: 'Фото холодильника и поломки', hint: 'Общий вид и что сломано, можно несколько фото', accept: 'image/*', required: true, multiple: true }],
+      uploads: [{ label: 'Фото холодильника и поломки', hint: 'Необязательно · общий вид и что сломано', accept: 'image/*', required: false, multiple: true }],
       report: { title: `${section} · Ремонт холодильника`, repair: true, fields: { 'Модель холодильника': model.name } },
     });
   },
