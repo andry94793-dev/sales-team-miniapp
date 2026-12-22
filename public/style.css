@@ -72,11 +72,11 @@ h2 { font-size: 20px; margin: 0 0 4px; }
 label { display: block; font-size: 13px; color: var(--hint); margin: 0 0 6px; }
 label .req { color: #ef4444; }
 .field { margin-bottom: 14px; }
-input, textarea {
+input, textarea, select {
   width: 100%; border: 1px solid rgba(127,127,127,.25); border-radius: 12px; padding: 12px;
   font: inherit; background: var(--tg-theme-bg-color, #fff); color: var(--text); outline: none;
 }
-input:focus, textarea:focus { border-color: var(--accent); }
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 textarea { min-height: 80px; resize: vertical; }
 
 .upload {

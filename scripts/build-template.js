@@ -1,4 +1,4 @@
-// Пересобирает lib/template.js и lib/template-removal.js из бланков в templates/ (после правки бланка).
+// Пересобирает lib/template*.js из бланков в templates/ (после правки бланка).
 const fs = require('fs'); const path = require('path');
 const build = (xlsx, js, title) => {
   const b64 = fs.readFileSync(path.join(__dirname, '..', 'templates', xlsx)).toString('base64');
@@ -8,3 +8,4 @@ const build = (xlsx, js, title) => {
 };
 build('visibility.xlsx', 'template.js', 'Запрос на получение POS оборудования');
 build('removal.xlsx', 'template-removal.js', 'Запрос на снятие POS оборудования');
+build('repair.xlsx', 'template-repair.js', 'Заявка на ремонт оборудования');
