@@ -209,8 +209,12 @@ window.SalesImport = (() => {
   function guess(headers) {
     const map = {}, months = [];
     const free = new Map();
+    // сводная таблица Excel: месяцы подписаны просто числами 1…12
+    const bare = headers.map(h => (/^(0?[1-9]|1[0-2])$/.test(h) ? +h : 0));
+    const numbered = new Set(bare.filter(Boolean)).size >= 2 && headers.some(h => /[a-zа-я]/i.test(h));
     headers.forEach((h, col) => {
       if (!h) return;
+      if (numbered && bare[col]) return months.push({ col, m: bare[col] - 1, key: 'amount' });
       const d = parseDate(h, true);
       if (!d) free.set(col, h.toLowerCase());
       // месяц отдельным столбцом; месяцы других лет не нужны
@@ -231,6 +235,15 @@ window.SalesImport = (() => {
       if (!best || score > best.score) best = { ...g, headers, i, score };
     });
     if (!best || !best.score) throw new Error('Не нашёл строку с названиями столбцов. Проверьте, что выбран нужный лист.');
+    // над сводной таблицей написано, что в ней посчитано: «Сумма по полю SU»
+    for (const r of rows.slice(0, best.i)) for (const c of r) {
+      const m = /^(?:сумма по полю|количество по полю|sum of|count of)\s+(.+)$/i.exec(c);
+      if (m && best.months.length >= 2 && !best.unit) {
+        const key = /^(sum|сумма|amount|выручка)$/i.test(m[1]) ? 'amount' : 'qty';
+        best.unit = { key, label: key === 'amount' ? 'Сумма, сум' : m[1] };
+        best.months.forEach(x => { x.key = key; });
+      }
+    }
     return best;
   }
 
@@ -303,7 +316,7 @@ window.SalesImport = (() => {
     if (noDate) notes.push(`Строк без понятной даты (не вошли): ${n(noDate)}`);
     if (noName) notes.push(`Строк без названия точки (не вошли): ${n(noName)}`);
     return { out, notes, hasChannel: map.channel !== undefined,
-      metrics: { amount: has('amount') ? 'Сумма, сум' : null, qty: has('qty') ? 'Кол-во, шт' : null },
+      metrics: { amount: has('amount') ? 'Сумма, сум' : null, qty: has('qty') ? (wide && pre.unit?.key === 'qty' ? pre.unit.label : 'Кол-во, шт') : null },
       channels: [...channels].map(([name, count]) => ({ name, count, horeca: HORECA.test(name) })).sort((a, b) => b.count - a.count) };
   }
 
