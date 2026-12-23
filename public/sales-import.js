@@ -7,6 +7,7 @@ window.SalesImport = (() => {
     { id: 'code', label: 'ID / код точки' },
     { id: 'legal', label: 'Юридическое название' },
     { id: 'address', label: 'Адрес / район' },
+    { id: 'region', label: 'Регион' },
     { id: 'channel', label: 'Канал (Хорека, розница…)' },
     { id: 'date', label: 'Дата или месяц', long: true },
     { id: 'year', label: 'Год (если отдельным столбцом)', long: true },
@@ -18,10 +19,12 @@ window.SalesImport = (() => {
     ['code', /^(id|код|code)$|(^|[^a-zа-я])(id|код|code|номер|№)([^a-zа-я].*)?(точк|тт|outlet|клиент|customer|контрагент)|(outlet|customer|client|точк[аи]|клиента?)[ _]*(id|код|code)/],
     ['legal', /юр|legal|организац/],
     ['address', /адрес|add?ress/],
+    ['region', /регион|region|^област|viloyat/],
     ['channel', /канал|channel|сегмент|segment|хорек|horeca|тип (точ|тт|клиент)/],
     ['year', /^(год|year)$/],
     ['date', /дата|date/],
     ['date', /месяц|month|период|period/],
+    ['qty', /^su$/], // SU — продажи в пересчёте на банку 0,25
     ['qty', /^(кол-?во|количество|quantity|qty)/],
     ['qty', /кол-?во|колич|qty|quant|штук|^шт|кейс|case|объ[её]м|volume/],
     ['amount', /сумм|выруч|оборот|amount|revenue|^sum$/],
@@ -33,6 +36,27 @@ window.SalesImport = (() => {
   // в выгрузках встречается «Horeсa» с русской «с», поэтому похожие буквы считаются одинаковыми
   const HORECA = /[хh][оo][рr][еe][кcс][аa]|ho\.?re\.?ca|on[ -]?prem|онп|^onp$/i;
   const TOTAL = /^(общий итог|итого?|всего)(\s|:|$)|^(grand )?total\s*:?$/i;
+  // Регионы в выгрузке записаны по-разному: районы Ташкента, «Термез», «Кибрай», «Other».
+  // Приводим к паре [регион, район]; null — это не регион, а, скорее всего, название точки.
+  // «Other» остаётся отдельной группой, туда же попадает пустой регион.
+  const TASHKENT = [['мирабад', 'Мирабадский'], ['яккасарай', 'Яккасарайский'], ['юнусабад', 'Юнусабадский'], ['шайхантахур', 'Шайхантахурский'],
+    ['чиланзар', 'Чиланзарский'], ['яшн[оа]б[оа]д', 'Яшнобадский'], ['мирзо[- ]улугбек', 'Мирзо-Улугбекский'], ['сергел', 'Сергелийский'],
+    ['учтеп', 'Учтепинский'], ['алмазар', 'Алмазарский'], ['бектемир', 'Бектемирский'], ['янгиха[её]т', 'Янгихаётский']];
+  const OBLAST = [['кибра', 'Кибрайский район'], ['бостанлы', 'Бостанлыкский район'], ['янгий?ю?у?л', 'Янгиюльский район'], ['алмалы', 'город Алмалык'], ['чирчи', 'город Чирчик'], ['ангрен', 'город Ангрен']];
+  function place(v) {
+    const s = clean(v), l = s.toLowerCase();
+    if (/^$|^other$|^другие$|^\(?(пусто|blank)\)?$/.test(l)) return ['Other', ''];
+    if (/^((г\.?|город) ?)?ташкент$/.test(l)) return ['город Ташкент', ''];
+    if (/^термез$/.test(l)) return ['Сурхандарьинская область', ''];
+    if (/^[а-яё-]+ область$/.test(l) || /^(республика )?каракалпакстан$/.test(l)) return [s, ''];
+    const find = list => list.find(([re]) => new RegExp(`^((г\\.?|город) ?)?${re}[а-яё]*( район)?$`).test(l));
+    let x = find(TASHKENT);
+    if (x && / район$/.test(l)) return ['город Ташкент', x[1] + ' район'];
+    x = find(OBLAST);
+    return x ? ['Ташкентская область', x[1]] : null;
+  }
+  const placeOr = v => place(v) || [clean(v), ''];
+
   const MON = [/^(янв|январь|января|jan|january)$/, /^(фев|февр|февраль|февраля|feb|february)$/, /^(мар|март|марта|mar|march)$/,
     /^(апр|апрель|апреля|apr|april)$/, /^(май|мая|may)$/, /^(июн|июнь|июня|jun|june)$/, /^(июл|июль|июля|jul|july)$/,
     /^(авг|август|августа|aug|august)$/, /^(сен|сент|сентябрь|сентября|sep|sept|september)$/, /^(окт|октябрь|октября|oct|october)$/,
@@ -180,6 +204,19 @@ window.SalesImport = (() => {
     const sep = [';', '\t', ',', '|'].map(c => [c, sample.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
     const rows = async (_, onRow) => {
       const reader = file.stream().getReader(), dec = new TextDecoder(enc);
+      if (sep === '\t') {
+        // скопировано из Excel: кавычки в названиях («"LUX" MCHJ») — обычные буквы, а не обёртка ячейки
+        const unwrap = c => (/^"[^"]*(""[^"]*)*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"') : c);
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          buf += done ? dec.decode() : dec.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = done ? '' : lines.pop();
+          for (const l of lines) if (l && onRow(l.split(sep).map(unwrap)) === false) { reader.cancel().catch(() => {}); return; }
+          if (done) return;
+        }
+      }
       let row = [], cell = '', quoted = false, wasQuote = false;
       const endRow = () => { row.push(cell); const r = row; row = []; cell = ''; return onRow(r); };
       for (;;) {
@@ -247,6 +284,33 @@ window.SalesImport = (() => {
     return best;
   }
 
+  // Сводная таблица, где регион и точки стоят в одном столбце. Бывает два вида:
+  // «точка, под ней её регионы» и «регион, под ним его точки». Строка-итог не должна посчитаться дважды.
+  function splitRegions(rows) {
+    const known = rows.map(r => !!place(r.name));
+    if (known.filter(Boolean).length < 2) return null;
+    const outlets = rows.length - known.filter(Boolean).length;
+    const followed = rows.filter((r, i) => !known[i] && known[i + 1]).length;
+    const out = [];
+    if (followed > outlets / 2) {
+      // точка сверху: регионы под ней в сумме дают её итог
+      for (let i = 0; i < rows.length;) {
+        let sum = 0, j = i + 1;
+        while (j < rows.length && (j === i + 1 || Math.abs(sum - rows[i].total) > 0.05)) {
+          if (j > i + 1 && !known[j]) break;
+          sum += rows[j].total;
+          out.push({ ...rows[j], r: rows[i].r, region: rows[j].name });
+          j++;
+        }
+        i = j;
+      }
+    } else {
+      let region = '';
+      rows.forEach((r, i) => { if (known[i]) region = r.name; else out.push({ ...r, region }); });
+    }
+    return out;
+  }
+
   // ---------- Подсчёт ----------
   async function aggregate(books, { sheet, pre, map, onProgress }) {
     const wide = pre.months.length >= 2;
@@ -255,6 +319,7 @@ window.SalesImport = (() => {
     if (!wide && map.amount === undefined && map.qty === undefined) throw new Error('Выберите столбец с суммой или количеством.');
     const has = k => (wide ? pre.months.some(m => m.key === k) : map[k] !== undefined);
     const out = new Map(), channels = new Map(), notes = [];
+    let grand = null; // «Общий итог» из файла, чтобы сверить
     let read = 0, noDate = 0, otherYear = 0, noName = 0;
 
     const nameOf = Object.fromEntries(Object.entries(map).map(([f, c]) => [f, pre.headers[c]]));
@@ -274,49 +339,70 @@ window.SalesImport = (() => {
             throw new Error(`В файле ${where} нет столбца «${missing || 'месяцы'}».`);
           }
         }
-        let i = -1;
-        await book.rows(s, r => {
-          if (++i <= cur.i) return;
-          if (++read % 20000 === 0) onProgress?.(read);
+        let i = -1, lastRegion = '';
+        const add = (r, vals, where) => { // where: [регион, район] или null
+          const [region, district] = where || ['', ''];
           const get = f => (cols[f] === undefined ? '' : clean(r[cols[f]]));
           const name = get('name'), code = get('code');
-          if (!r.length || TOTAL.test(name) || TOTAL.test(code) || TOTAL.test(clean(r.find(x => x !== undefined)))) return;
-          const vals = [];
-          if (wide) for (const m of cur.months) vals.push([m.key, m.m, parseNum(r[m.col])]);
-          else {
-            const d = parseDate(r[cols.date]);
-            const y = cols.year !== undefined ? parseNum(r[cols.year]) : d?.y;
-            const av = cols.amount === undefined ? 0 : parseNum(r[cols.amount]), qv = cols.qty === undefined ? 0 : parseNum(r[cols.qty]);
-            if (!av && !qv) return;
-            if (!d) { noDate++; return; }
-            if (y && y !== YEAR) { otherYear++; return; }
-            vals.push(['amount', d.m, av], ['qty', d.m, qv]);
-          }
           if (!vals.some(v => v[2])) return;
           if (!name && !code) { noName++; return; }
           const channel = get('channel');
           channels.set(channel, (channels.get(channel) || 0) + 1);
           const legal = get('legal'), address = /^(другие|other)$/i.test(get('address')) ? '' : get('address');
-          const id = code || (name + '|' + (legal || address)).toLowerCase();
-          const key = channel + '\u0000' + id;
+          const id = (code || (name + '|' + (legal || address)).toLowerCase());
+          const key = [channel, id, region, district].join('\u0000');
           let o = out.get(key);
-          if (!o) out.set(key, o = { id, code, names: new Set(), legals: new Set(), address, amount: Array(12).fill(0), qty: Array(12).fill(0), channel });
+          if (!o) out.set(key, o = { id, code, region, district, names: new Set(), legals: new Set(), address, amount: Array(12).fill(0), qty: Array(12).fill(0), channel });
           if (name) o.names.add(name);
           if (legal) o.legals.add(legal);
           if (address) o.address = address;
           for (const [k, m, v] of vals) o[k][m] += v;
+        };
+        const pivot = []; // строки сводной таблицы без отдельного столбца региона
+        await book.rows(s, r => {
+          if (++i <= cur.i) return;
+          if (++read % 20000 === 0) onProgress?.(read);
+          if (!r.length) return;
+          const first = clean(r.find(x => x !== undefined)), name = cols.name === undefined ? '' : clean(r[cols.name]);
+          const total = TOTAL.test(first) || TOTAL.test(name) || (cols.code !== undefined && TOTAL.test(clean(r[cols.code])));
+          if (wide) {
+            const vals = cur.months.map(m => [m.key, m.m, parseNum(r[m.col])]);
+            const sum = vals.reduce((x, v) => x + v[2], 0);
+            if (total) { grand = (grand || 0) + sum; return; }
+            if (/\s(итог|total)$/i.test(first)) return; // «Самаркандская область Итог»
+            if (cols.region === undefined) return void pivot.push({ r, vals, name, total: sum });
+            // регион в сводной подписан только в первой строке группы
+            const own = clean(r[cols.region]);
+            if (own) lastRegion = own;
+            return add(r, vals, placeOr(own || lastRegion));
+          }
+          if (total) return;
+          const d = parseDate(r[cols.date]);
+          const y = cols.year !== undefined ? parseNum(r[cols.year]) : d?.y;
+          const av = cols.amount === undefined ? 0 : parseNum(r[cols.amount]), qv = cols.qty === undefined ? 0 : parseNum(r[cols.qty]);
+          if (!av && !qv) return;
+          if (!d) { noDate++; return; }
+          if (y && y !== YEAR) { otherYear++; return; }
+          add(r, [['amount', d.m, av], ['qty', d.m, qv]], cols.region === undefined ? null : placeOr(r[cols.region]));
         });
+        for (const x of splitRegions(pivot) || pivot) add(x.r, x.vals, x.region === undefined ? null : placeOr(x.region));
       }
     }
     onProgress?.(read);
     if (!out.size) throw new Error(`Не нашёл продаж за ${YEAR} год. Проверьте выбранные столбцы.`);
     const n = x => x.toLocaleString('ru-RU');
-    if (map.channel === undefined) notes.push('Столбец канала не выбран: в загрузку попадут все точки из файла, не только Хорека.');
+    if (map.channel === undefined && !wide) notes.push('Столбец канала не выбран: в загрузку попадут все точки из файла, не только Хорека.');
+    if (grand !== null) {
+      let got = 0;
+      for (const o of out.values()) for (const k of ['amount', 'qty']) for (const v of o[k]) got += v;
+      if (Math.abs(got - grand) > 1) notes.push(`Не сходится: «Общий итог» в файле ${n(Math.round(grand))}, а посчитано ${n(Math.round(got))}. Не загружайте и проверьте файл.`);
+    }
+    if (![...out.values()].some(o => o.region)) notes.push('Региона в файле нет: разбивки по регионам не будет.');
     if (otherYear) notes.push(`Строк за другие годы (не вошли): ${n(otherYear)}`);
     if (noDate) notes.push(`Строк без понятной даты (не вошли): ${n(noDate)}`);
     if (noName) notes.push(`Строк без названия точки (не вошли): ${n(noName)}`);
     return { out, notes, hasChannel: map.channel !== undefined,
-      metrics: { amount: has('amount') ? 'Сумма, сум' : null, qty: has('qty') ? (wide && pre.unit?.key === 'qty' ? pre.unit.label : 'Кол-во, шт') : null },
+      metrics: { amount: has('amount') ? 'Сумма, сум' : null, qty: has('qty') ? (wide ? pre.unit?.key === 'qty' && pre.unit.label : /^su$/i.test(nameOf.qty) && 'SU') || 'Кол-во, шт' : null },
       channels: [...channels].map(([name, count]) => ({ name, count, horeca: HORECA.test(name) })).sort((a, b) => b.count - a.count) };
   }
 
@@ -332,23 +418,26 @@ window.SalesImport = (() => {
     return { name: list[0] || '', legal: list.slice(1, 4).join(' / ') };
   }
 
-  // Строки для сервера: [id, название, юр. лицо и другие названия, адрес, суммы[12], количества[12]]
+  // Строки для сервера: [id, название, юр. лицо и другие названия, адрес, суммы[12], количества[12], регион, район, № точки].
+  // Если точка есть в нескольких регионах, у неё несколько строк с одним № точки
   function collect(agg, picked) {
-    const byId = new Map(), r2 = x => Math.round(x * 100) / 100;
+    const outlets = new Map(), parts = new Map(), r2 = x => Math.round(x * 100) / 100;
     for (const o of agg.out.values()) {
       if (picked && !picked.has(o.channel)) continue;
-      const e = byId.get(o.id);
-      if (!e) { byId.set(o.id, { ...o, names: new Set(o.names), legals: new Set(o.legals), amount: [...o.amount], qty: [...o.qty] }); continue; }
-      for (const n of o.names) e.names.add(n);
-      for (const n of o.legals) e.legals.add(n);
-      e.address ||= o.address;
-      for (let m = 0; m < 12; m++) { e.amount[m] += o.amount[m]; e.qty[m] += o.qty[m]; }
+      let t = outlets.get(o.id);
+      if (!t) outlets.set(o.id, t = { no: outlets.size, code: o.code, names: new Set(), legals: new Set(), address: '' });
+      for (const n of o.names) t.names.add(n);
+      for (const n of o.legals) t.legals.add(n);
+      t.address ||= o.address;
+      const key = [o.id, o.region, o.district].join('\u0000'), p = parts.get(key);
+      if (!p) { parts.set(key, { t, region: o.region, district: o.district, amount: [...o.amount], qty: [...o.qty] }); continue; }
+      for (let m = 0; m < 12; m++) { p.amount[m] += o.amount[m]; p.qty[m] += o.qty[m]; }
     }
-    return [...byId.values()].map(o => {
-      const t = titles(o.names, o.legals);
-      return [o.code, t.name || o.code, t.legal, o.address, agg.metrics.amount ? o.amount.map(r2) : null, agg.metrics.qty ? o.qty.map(r2) : null];
-    });
+    for (const t of outlets.values()) Object.assign(t, titles(t.names, t.legals));
+    return [...parts.values()].map(({ t, region, district, amount, qty }) => [t.code, t.name || t.code, t.legal, t.address,
+      agg.metrics.amount ? amount.map(r2) : null, agg.metrics.qty ? qty.map(r2) : null, region, district, t.no]);
   }
+  const outletCount = rows => new Set(rows.map(r => r[8])).size;
 
-  return { FIELDS, open, preview, aggregate, collect, parseDate, parseNum };
+  return { FIELDS, open, preview, aggregate, collect, outletCount, parseDate, parseNum };
 })();
