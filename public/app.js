@@ -647,11 +647,178 @@ const screens = {
       <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
       <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
       <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>
+      <button class="row" id="sales"><span class="ico">📈</span><span class="t">Sales 2026<small>Продажи по точкам Хореки: год и месяцы</small></span><span class="arr">›</span></button>
       <button class="banner-btn" id="cb" style="margin-top:12px"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
     el.querySelector('#sap').onclick = () => go('sap');
+    el.querySelector('#sales').onclick = () => go('sales');
     el.querySelector('#cb').onclick = () => go('cocktails');
+  },
+
+  // Sales 2026: поиск точки. params хранит запрос и период, чтобы они остались после «Назад»
+  sales(el, params) {
+    params.month ??= null; params.metric ??= 'amount'; params.q ??= '';
+    el.innerHTML = `
+      <h2>📈 Sales 2026</h2><p class="sub">Продажи по точкам Хореки</p>
+      <input id="sq" type="search" class="s-search" placeholder="Название, юр. лицо, адрес или ID" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="s-chips" id="sm"></div>
+      <div id="sx"></div>
+      <div id="sr"><div class="card">Загрузка…</div></div>
+      <div id="su"></div>`;
+    const $ = s => el.querySelector(s);
+    const inp = $('#sq'); inp.value = params.q;
+    let last = null, seq = 0, timer;
+
+    const drawChips = () => {
+      $('#sm').innerHTML = [null, ...MONTHS.keys()].map(m =>
+        `<button class="s-chip${m === params.month ? ' on' : ''}" data-m="${m ?? ''}">${m === null ? 'Весь год' : MONTHS[m].slice(0, 3)}</button>`).join('');
+      $('#sm').querySelectorAll('button').forEach(b => b.onclick = () => {
+        params.month = b.dataset.m === '' ? null : +b.dataset.m;
+        drawChips(); inp.value.trim() ? draw() : load();
+      });
+    };
+    const draw = () => {
+      const r = last;
+      if (r.empty) {
+        $('#sr').innerHTML = `<div class="card">Продажи ещё не загружены.${r.canUpload ? ' Нажмите кнопку ниже и выберите файл.' : ''}</div>`;
+      } else {
+        const both = r.info.metrics.amount && r.info.metrics.qty;
+        if (!r.info.metrics[params.metric]) params.metric = r.info.metrics.amount ? 'amount' : 'qty';
+        $('#sx').innerHTML = both ? salesMetricSwitch(r.info.metrics, params.metric) : '';
+        $('#sx').querySelectorAll('button').forEach(b => b.onclick = () => { params.metric = b.dataset.k; inp.value.trim() ? draw() : load(); });
+        const searching = !!params.q.trim();
+        const row = (o, i) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name || o.id)}<small>${esc([o.legal, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</small></span><b class="s-val">${salesNum(salesValue(o, params))}</b></button>`;
+        const exact = [], near = [];
+        r.items.forEach((o, i) => (o.near ? near : exact).push(row(o, i)));
+        const period = params.month === null ? 'за год' : 'за ' + MONTHS[params.month].toLowerCase();
+        $('#sr').innerHTML = !r.items.length
+          ? `<div class="card">${searching ? 'Ничего похожего не нашлось. Попробуйте часть названия или юр. лицо.' : 'За этот период продаж нет.'}</div>`
+          : (exact.length ? `<div class="s-h">${searching ? 'Найдено' : 'Топ точек'} ${period} · ${esc(r.info.metrics[params.metric])}</div>${exact.join('')}` : '')
+            + (near.length ? `<div class="s-h">Похожие названия</div>${near.join('')}` : '')
+            + (searching && r.total > r.items.length ? `<div class="s-h">Показано ${r.items.length} из ${r.total}. Уточните запрос.</div>` : '');
+        $('#sr').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+          tg?.HapticFeedback?.impactOccurred('light');
+          go('salesOutlet', { o: r.items[+b.dataset.i], metrics: r.info.metrics, metric: params.metric });
+        });
+      }
+      $('#su').innerHTML = (r.info ? `<div class="s-h">Точек: ${r.info.count.toLocaleString('ru-RU')} · обновлено ${ruDate(r.info.updatedAt.slice(0, 10))}</div>` : '')
+        + (r.canUpload ? `<button class="btn" id="sup">📥 ${r.empty ? 'Загрузить файл продаж' : 'Обновить файл продаж'}</button>` : '')
+        + (r.setupId ? `<div class="card">Чтобы загружать продажи, владельцу нужно добавить в Netlify переменную <b>OWNER_IDS</b> со своим Telegram ID и сделать Redeploy. Ваш ID: <b>${esc(r.setupId)}</b></div>` : '');
+      const up = $('#sup'); if (up) up.onclick = () => go('salesImport');
+    };
+    const load = async () => {
+      const n = ++seq;
+      const r = await salesApi('/api/sales', { q: params.q, month: params.month, metric: params.metric });
+      if (n !== seq) return; // пришёл ответ на старый запрос
+      if (!r.ok) { $('#sr').innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+      last = r; draw();
+    };
+    inp.oninput = () => { params.q = inp.value; clearTimeout(timer); timer = setTimeout(load, 250); };
+    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    drawChips(); load();
+  },
+
+  // Карточка точки: итог за год и продажи по месяцам
+  salesOutlet(el, params) {
+    const { o, metrics } = params;
+    const v = o[params.metric] || Array(12).fill(0);
+    const total = v.reduce((a, b) => a + b, 0), max = Math.max(...v, 0), active = v.filter(x => x > 0).length;
+    el.innerHTML = `
+      <h2>${esc(o.name || o.id)}</h2><p class="sub">${esc([o.legal, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</p>
+      ${metrics.amount && metrics.qty ? salesMetricSwitch(metrics, params.metric) : ''}
+      <div class="ev-stats"><div><b>${salesNum(total)}</b><span>За 2026 год · ${esc(metrics[params.metric])}</span></div>
+        <div><b>${salesNum(active ? total / active : 0)}</b><span>В среднем за месяц с продажами (${active} из 12)</span></div></div>
+      <div class="card">${v.map((x, m) => `<div class="s-month${x ? '' : ' zero'}"><span>${MONTHS[m]}</span>
+        <i><u style="width:${max > 0 ? Math.max(0, x / max * 100) : 0}%"></u></i><b>${x ? salesNum(x) : '—'}</b></div>`).join('')}</div>`;
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { params.metric = b.dataset.k; render(); });
+  },
+
+  // Загрузка файла продаж владельцем. Файл читается на устройстве, на сервер уходят только итоги по точкам
+  salesImport(el) {
+    el.innerHTML = `
+      <h2>📥 Файл продаж 2026</h2><p class="sub">Excel (.xlsx) или CSV любого размера. Можно выбрать несколько файлов сразу, например по кварталам.</p>
+      <label class="upload" id="fl"><span class="ico">📄</span><span class="t">Выбрать файл<small>Удобнее с компьютера, если файл большой</small></span>
+        <input type="file" id="f" multiple accept=".xlsx,.xlsm,.csv,.txt"></label>
+      <div id="map"></div><div id="res"></div>`;
+    const $ = s => el.querySelector(s);
+    const fail = e => { console.error(e); return `<div class="card">⚠️ ${esc(e.message || e)}</div>`; };
+    let books = [], pre = null;
+
+    $('#f').onchange = async () => {
+      const files = [...$('#f').files]; if (!files.length) return;
+      $('#fl').classList.add('done');
+      $('#fl .t').innerHTML = `${esc(files.map(f => f.name).join(', '))}<small>${(files.reduce((a, f) => a + f.size, 0) / 1048576).toFixed(1)} МБ</small>`;
+      $('#res').innerHTML = ''; $('#map').innerHTML = '<div class="card">Читаю файл…</div>';
+      try {
+        books = [];
+        for (const f of files) books.push(await SalesImport.open(f));
+        await drawMap(books[0].main);
+      } catch (e) { $('#map').innerHTML = fail(e); }
+    };
+
+    const drawMap = async sheet => {
+      pre = await SalesImport.preview(books[0], sheet === '*' ? books[0].main : sheet);
+      const sheets = books[0].sheets;
+      const opts = sel => `<option value="">— нет —</option>` + pre.headers.map((h, i) => (h ? `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(h)}</option>` : '')).join('');
+      const wide = pre.months.length >= 2;
+      $('#map').innerHTML = `<div class="card"><b>Проверьте столбцы</b>
+        ${sheets.length > 1 ? `<div class="field"><label>Лист</label><select id="sheet">${sheets.map((s, i) => `<option value="${i}"${String(i) === String(sheet) ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="*"${sheet === '*' ? ' selected' : ''}>Все листы</option></select></div>` : ''}
+        ${SalesImport.FIELDS.filter(f => !(wide && f.long)).map(f => `<div class="field"><label>${f.label}${f.required ? ' <span class="req">*</span>' : ''}</label><select data-f="${f.id}">${opts(pre.map[f.id])}</select></div>`).join('')}
+        ${wide ? `<p>Месяцы найдены в столбцах: ${esc(pre.months.map(m => pre.headers[m.col]).join(', '))}</p>` : ''}</div>
+        <button class="btn" id="calc">Посчитать</button>`;
+      if ($('#sheet')) $('#sheet').onchange = e => { $('#res').innerHTML = ''; drawMap(e.target.value === '*' ? '*' : +e.target.value).catch(x => { $('#map').innerHTML = fail(x); }); };
+      $('#calc').onclick = async () => {
+        const map = {};
+        $('#map').querySelectorAll('[data-f]').forEach(s => { if (s.value !== '') map[s.dataset.f] = +s.value; });
+        const btn = $('#calc'); btn.disabled = true;
+        try {
+          const agg = await SalesImport.aggregate(books, { sheet, pre, map, onProgress: n => { btn.textContent = `Обработано строк: ${n.toLocaleString('ru-RU')}`; } });
+          drawResult(agg);
+        } catch (e) { $('#res').innerHTML = fail(e); }
+        btn.disabled = false; btn.textContent = 'Посчитать';
+        $('#res').scrollIntoView({ behavior: 'smooth' });
+      };
+    };
+
+    const drawResult = agg => {
+      const picked = new Set(agg.channels.filter(c => c.horeca).map(c => c.name));
+      const rowsNow = () => SalesImport.collect(agg, agg.hasChannel ? picked : null);
+      $('#res').innerHTML = `<div class="card" id="sum" style="margin-top:14px"></div>
+        ${agg.hasChannel ? `<div class="card"><b>Какие каналы считать Хорекой</b>${agg.channels.map((c, i) => `<label class="s-ch"><input type="checkbox" data-c="${i}"${c.horeca ? ' checked' : ''}> ${esc(c.name || '(пусто)')} <small>${c.count.toLocaleString('ru-RU')} строк</small></label>`).join('')}</div>` : ''}
+        <button class="btn" id="send">Загрузить в приложение</button>`;
+      const draw = () => {
+        const rows = rowsNow();
+        const tot = k => MONTHS.map((_, m) => rows.reduce((a, r) => a + (r[k]?.[m] || 0), 0));
+        const a = agg.metrics.amount && tot(4), q = agg.metrics.qty && tot(5), main = a || q;
+        const s = x => salesNum(x.reduce((p, c) => p + c, 0));
+        $('#sum').innerHTML = `<b>Сверьте итоги с вашим файлом</b>
+          <p>Точек: <b>${rows.length.toLocaleString('ru-RU')}</b>${a ? `<br>${esc(agg.metrics.amount)}: <b>${s(a)}</b>` : ''}${q ? `<br>${esc(agg.metrics.qty)}: <b>${s(q)}</b>` : ''}</p>
+          ${main.map((x, m) => `<div class="s-month${x ? '' : ' zero'}"><span>${MONTHS[m]}</span><b>${x ? salesNum(x) : '—'}</b></div>`).join('')}
+          ${agg.notes.map(n => `<p>ℹ️ ${esc(n)}</p>`).join('')}`;
+        $('#send').disabled = !rows.length;
+      };
+      $('#res').querySelectorAll('[data-c]').forEach(b => b.onchange = () => {
+        const n = agg.channels[+b.dataset.c].name; b.checked ? picked.add(n) : picked.delete(n); draw();
+      });
+      $('#send').onclick = async () => {
+        const btn = $('#send'); btn.disabled = true;
+        const rows = rowsNow(), SIZE = 1500, parts = Math.ceil(rows.length / SIZE);
+        const uploadId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        let r = { ok: true };
+        for (let p = 0; p < parts && r.ok; p++) {
+          btn.textContent = `Загружаю ${p + 1} из ${parts}…`;
+          r = await salesApi('/api/sales-upload', { uploadId, part: p, rows: rows.slice(p * SIZE, (p + 1) * SIZE) });
+        }
+        if (r.ok) r = await salesApi('/api/sales-upload', { uploadId, commit: true, parts, metrics: agg.metrics });
+        btn.disabled = false; btn.textContent = 'Загрузить в приложение';
+        if (!r.ok) return toast(r.error || 'Не удалось загрузить');
+        tg?.HapticFeedback?.notificationOccurred('success');
+        toast(`Готово, точек: ${r.count.toLocaleString('ru-RU')}`);
+        back();
+      };
+      draw();
+    };
   },
 
   // SAP Analytics Cloud: открывается в браузере телефона (нужен корпоративный вход)
@@ -792,6 +959,17 @@ async function api(path, body) {
     return await r.json();
   } catch { return { ok: false, error: 'Нет связи с сервером' }; }
 }
+
+// ---------- Sales 2026 ----------
+const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const salesApi = (path, body) => api(path, { ...body, sectionToken: localStorage.getItem('muskToken') || '' });
+const salesNum = n => n.toLocaleString('ru-RU', { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 });
+const salesValue = (o, { metric, month }) => {
+  const v = o[metric] || [];
+  return month === null ? v.reduce((a, b) => a + b, 0) : v[month] || 0;
+};
+const salesMetricSwitch = (metrics, on) => `<div class="s-chips">${['amount', 'qty'].map(k =>
+  `<button class="s-chip${k === on ? ' on' : ''}" data-k="${k}">${esc(metrics[k])}</button>`).join('')}</div>`;
 
 function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
 function ruDT(s) { const [d, t] = String(s).split('T'); return `${ruDate(d)} ${t || ''}`.trim(); }
