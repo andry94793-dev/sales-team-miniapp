@@ -658,10 +658,12 @@ const screens = {
 
   // Sales 2026: поиск точки. params хранит запрос и период, чтобы они остались после «Назад»
   sales(el, params) {
-    params.month ??= null; params.metric ??= 'amount'; params.q ??= '';
+    params.month ??= null; params.metric ??= 'amount'; params.q ??= ''; params.region ??= ''; params.district ??= null; // район: null — любой, '' — не указан
+    params.view ??= 'points';
     el.innerHTML = `
       <h2>📈 Sales 2026</h2><p class="sub">Продажи по точкам Хореки</p>
       <input id="sq" type="search" class="s-search" placeholder="Название, юр. лицо, адрес или ID" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div id="sg"></div>
       <div class="s-chips" id="sm"></div>
       <div id="sx"></div>
       <div id="sr"><div class="card">Загрузка…</div></div>
@@ -678,6 +680,32 @@ const screens = {
         drawChips(); inp.value.trim() ? draw() : load();
       });
     };
+    // «Точки | Регионы» и фильтр по региону (если в файле был регион)
+    const drawRegions = regions => {
+      const box = $('#sg');
+      inp.style.display = params.view === 'regions' ? 'none' : '';
+      if (!regions.length) { params.view = 'points'; params.region = ''; inp.style.display = ''; box.innerHTML = ''; return; }
+      const names = regions.map(g => g.name).sort((a, b) => a.localeCompare(b, 'ru'));
+      box.innerHTML = `<div class="s-chips">${[['points', 'Точки'], ['regions', 'Регионы']].map(([k, t]) => `<button class="s-chip${params.view === k ? ' on' : ''}" data-v="${k}">${t}</button>`).join('')}</div>`
+        + (params.view === 'points' ? `<select class="s-search"><option value="">Все регионы</option>${names.map(n => `<option${n === params.region ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '')
+        + (params.view === 'points' && params.district !== null ? `<div class="s-chips"><button class="s-chip on" id="dx">✕ ${esc(params.district || 'Район не указан')}</button></div>` : '');
+      if (box.querySelector('#dx')) box.querySelector('#dx').onclick = () => { params.district = null; load(); };
+      box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { params.view = b.dataset.v; draw(); });
+      const sel = box.querySelector('select');
+      if (sel) sel.onchange = () => { params.region = sel.value; params.district = null; load(); };
+    };
+    const drawRegionList = r => {
+      const list = r.info.regions.map(g => ({ g, v: salesValue(g, params) })).sort((a, b) => b.v - a.v);
+      const total = list.reduce((a, x) => a + x.v, 0);
+      const period = params.month === null ? 'за год' : 'за ' + MONTHS[params.month].toLowerCase();
+      $('#sr').innerHTML = `<div class="s-h">Регионы ${period} · ${esc(r.info.metrics[params.metric])} · всего ${salesNum(total)}</div>`
+        + list.map(({ g, v }, i) => `<button class="row" data-g="${i}"><span class="t">${esc(g.name)}<small>Точек: ${g.count.toLocaleString('ru-RU')} · ${total > 0 ? (v / total * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : 0}%</small></span><b class="s-val">${salesNum(v)}</b></button>`).join('');
+      $('#sr').querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+        tg?.HapticFeedback?.impactOccurred('light');
+        const g = list[+b.dataset.g].g;
+        go('salesOutlet', { o: { ...g, address: `Точек: ${g.count.toLocaleString('ru-RU')}` }, metrics: r.info.metrics, metric: params.metric, region: g.name, month: params.month });
+      });
+    };
     const draw = () => {
       const r = last;
       if (r.empty) {
@@ -687,8 +715,10 @@ const screens = {
         if (!r.info.metrics[params.metric]) params.metric = r.info.metrics.amount ? 'amount' : 'qty';
         $('#sx').innerHTML = both ? salesMetricSwitch(r.info.metrics, params.metric) : '';
         $('#sx').querySelectorAll('button').forEach(b => b.onclick = () => { params.metric = b.dataset.k; inp.value.trim() ? draw() : load(); });
+        drawRegions(r.info.regions || []);
+        if (params.view === 'regions') return drawRegionList(r), drawFooter(r);
         const searching = !!params.q.trim();
-        const row = (o, i) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name || o.id)}<small>${esc([o.legal, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</small></span><b class="s-val">${salesNum(salesValue(o, params))}</b></button>`;
+        const row = (o, i) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name || o.id)}<small>${esc([o.legal, o.place, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</small></span><b class="s-val">${salesNum(salesValue(o, params))}</b></button>`;
         const exact = [], near = [];
         r.items.forEach((o, i) => (o.near ? near : exact).push(row(o, i)));
         const period = params.month === null ? 'за год' : 'за ' + MONTHS[params.month].toLowerCase();
@@ -702,6 +732,9 @@ const screens = {
           go('salesOutlet', { o: r.items[+b.dataset.i], metrics: r.info.metrics, metric: params.metric });
         });
       }
+      drawFooter(r);
+    };
+    const drawFooter = r => {
       $('#su').innerHTML = (r.info ? `<div class="s-h">Точек: ${r.info.count.toLocaleString('ru-RU')} · обновлено ${ruDate(r.info.updatedAt.slice(0, 10))}</div>` : '')
         + (r.canUpload ? `<button class="btn" id="sup">📥 ${r.empty ? 'Загрузить файл продаж' : 'Обновить файл продаж'}</button>` : '')
         + (r.setupId ? `<div class="card">Чтобы загружать продажи, владельцу нужно добавить в Netlify переменную <b>OWNER_IDS</b> со своим Telegram ID и сделать Redeploy. Ваш ID: <b>${esc(r.setupId)}</b></div>` : '');
@@ -709,7 +742,7 @@ const screens = {
     };
     const load = async () => {
       const n = ++seq;
-      const r = await salesApi('/api/sales', { q: params.q, month: params.month, metric: params.metric });
+      const r = await salesApi('/api/sales', { q: params.q, month: params.month, metric: params.metric, region: params.region, district: params.district });
       if (n !== seq) return; // пришёл ответ на старый запрос
       if (!r.ok) { $('#sr').innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
       last = r; draw();
@@ -719,18 +752,26 @@ const screens = {
     drawChips(); load();
   },
 
-  // Карточка точки: итог за год и продажи по месяцам
+  // Карточка точки или региона: итог за год и продажи по месяцам
   salesOutlet(el, params) {
     const { o, metrics } = params;
     const v = o[params.metric] || Array(12).fill(0);
     const total = v.reduce((a, b) => a + b, 0), max = Math.max(...v, 0), active = v.filter(x => x > 0).length;
     el.innerHTML = `
-      <h2>${esc(o.name || o.id)}</h2><p class="sub">${esc([o.legal, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</p>
+      <h2>${esc(o.name || o.id)}</h2><p class="sub">${esc([o.legal, o.place, o.address, o.id && 'ID ' + o.id].filter(Boolean).join(' · '))}</p>
       ${metrics.amount && metrics.qty ? salesMetricSwitch(metrics, params.metric) : ''}
       <div class="ev-stats"><div><b>${salesNum(total)}</b><span>За 2026 год · ${esc(metrics[params.metric])}</span></div>
         <div><b>${salesNum(active ? total / active : 0)}</b><span>В среднем за месяц с продажами (${active} из 12)</span></div></div>
       <div class="card">${v.map((x, m) => `<div class="s-month${x ? '' : ' zero'}"><span>${MONTHS[m]}</span>
-        <i><u style="width:${max > 0 ? Math.max(0, x / max * 100) : 0}%"></u></i><b>${x ? salesNum(x) : '—'}</b></div>`).join('')}</div>`;
+        <i><u style="width:${max > 0 ? Math.max(0, x / max * 100) : 0}%"></u></i><b>${x ? salesNum(x) : '—'}</b></div>`).join('')}</div>
+      ${params.region ? '<button class="btn" id="pts">Показать точки</button>' : ''}
+      ${o.districts?.length ? `<div class="s-h">По районам</div>${o.districts.map((d, i) => ({ d, i, s: salesValue(d, { metric: params.metric, month: null }) })).sort((a, b) => !a.d.name - !b.d.name || b.s - a.s).map(({ d, i, s }) =>
+        `<button class="row" data-d="${i}"><span class="t">${esc(d.name || 'Район не указан')}<small>Точек: ${d.count.toLocaleString('ru-RU')}</small></span><b class="s-val">${salesNum(s)}</b></button>`).join('')}` : ''}`;
+    el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+      const d = o.districts[+b.dataset.d];
+      go('salesOutlet', { o: { ...d, name: d.name || 'Район не указан', address: `${params.region} · точек: ${d.count.toLocaleString('ru-RU')}` }, metrics, metric: params.metric, region: params.region, district: d.name, month: params.month });
+    });
+    if (params.region) el.querySelector('#pts').onclick = () => go('sales', { region: params.region, district: params.district ?? null, metric: params.metric, month: params.month });
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { params.metric = b.dataset.k; render(); });
   },
 
@@ -793,8 +834,13 @@ const screens = {
         const a = agg.metrics.amount && tot(4), q = agg.metrics.qty && tot(5), main = a || q;
         const s = x => salesNum(x.reduce((p, c) => p + c, 0));
         $('#sum').innerHTML = `<b>Сверьте итоги с вашим файлом</b>
-          <p>Точек: <b>${rows.length.toLocaleString('ru-RU')}</b>${a ? `<br>${esc(agg.metrics.amount)}: <b>${s(a)}</b>` : ''}${q ? `<br>${esc(agg.metrics.qty)}: <b>${s(q)}</b>` : ''}</p>
+          <p>Точек: <b>${SalesImport.outletCount(rows).toLocaleString('ru-RU')}</b>${a ? `<br>${esc(agg.metrics.amount)}: <b>${s(a)}</b>` : ''}${q ? `<br>${esc(agg.metrics.qty)}: <b>${s(q)}</b>` : ''}</p>
           ${main.map((x, m) => `<div class="s-month${x ? '' : ' zero'}"><span>${MONTHS[m]}</span><b>${x ? salesNum(x) : '—'}</b></div>`).join('')}
+          ${(() => { // итоги по регионам для сверки
+            const by = {}; rows.forEach(r => { if (r[6]) by[r[6]] = (by[r[6]] || 0) + (r[a ? 4 : 5] || []).reduce((x, y) => x + y, 0); });
+            const list = Object.entries(by).sort((x, y) => y[1] - x[1]);
+            return list.length ? `<p><b>По регионам</b></p>${list.map(([n, v]) => `<div class="s-month reg"><span>${esc(n)}</span><b>${salesNum(v)}</b></div>`).join('')}` : '';
+          })()}
           ${agg.notes.map(n => `<p>ℹ️ ${esc(n)}</p>`).join('')}`;
         $('#send').disabled = !rows.length;
       };
