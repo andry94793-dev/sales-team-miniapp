@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 loadEnv(path.join(__dirname, '.env'));
-const { handleApi, runReminders } = require('./lib/core');
+const { handleApi, runReminders, runDigest } = require('./lib/core');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY = 45 * 1024 * 1024;
@@ -69,5 +69,6 @@ setInterval(() => {
   if (t.getUTCHours() === 9 && lastRemindDay !== day) {
     lastRemindDay = day;
     runReminders().then(r => console.log('Напоминания:', r)).catch(e => console.error(e));
+    runDigest().then(r => console.log('Сводка:', r)).catch(e => console.error(e));
   }
 }, 10 * 60 * 1000);
