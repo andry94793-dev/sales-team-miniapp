@@ -21,6 +21,7 @@ window.APP_CONFIG = {
     { id: 'k4', name: 'BBC', icon: '🧊', img: 'img/musk-bbc.webp' },
     { id: 'k5', name: 'Vertical BBC', icon: '🗄️', img: 'img/musk-vertical-bbc.webp' },
     { id: 'k6', name: 'Big Gastro Cooler', icon: '🧊', img: 'img/musk-big-gastro.webp' },
+    { id: 'k7', name: 'Vending', icon: '🥤', img: 'img/musk-vending.webp' },
   ],
 
   // Go to Point: запросы со скидками (сумма скидок показывается внизу)
