@@ -662,6 +662,7 @@ const screens = {
     params.view ??= 'points';
     el.innerHTML = `
       <h2>📈 Sales 2026</h2><p class="sub">Продажи по точкам Хореки</p>
+      <button class="row" id="scmp"><span class="ico">📊</span><span class="t">Сравнение с 2025<small>Кто пропал, кто вырос, итоги по месяцам и регионам</small></span><span class="arr">›</span></button>
       <input id="sq" type="search" class="s-search" placeholder="Название, юр. лицо, адрес или ID" autocomplete="off" autocorrect="off" spellcheck="false">
       <div id="sg"></div>
       <div class="s-chips" id="sm"></div>
@@ -669,6 +670,7 @@ const screens = {
       <div id="sr"><div class="card">Загрузка…</div></div>
       <div id="su"></div>`;
     const $ = s => el.querySelector(s);
+    $('#scmp').onclick = () => { tg?.HapticFeedback?.impactOccurred('light'); go('salesCompare'); };
     const inp = $('#sq'); inp.value = params.q;
     let last = null, seq = 0, timer;
 
@@ -775,10 +777,113 @@ const screens = {
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { params.metric = b.dataset.k; render(); });
   },
 
-  // Загрузка файла продаж владельцем. Файл читается на устройстве, на сервер уходят только итоги по точкам
-  salesImport(el) {
+  // Сравнение 2025 и 2026: итоги, месяцы, регионы и группы точек. params хранит фильтры для возврата «Назад»
+  salesCompare(el, params) {
+    params.period ??= 'done'; params.region ??= ''; params.cat ??= 'lost'; params.q ??= ''; params.sort ??= 'd'; params.limit ??= 30;
     el.innerHTML = `
-      <h2>📥 Файл продаж 2026</h2><p class="sub">Excel (.xlsx) или CSV любого размера. Можно выбрать несколько файлов сразу, например по кварталам.</p>
+      <h2>📊 2025 и 2026</h2><p class="sub">Хорека: сравнение продаж по точкам</p>
+      <div id="cf"></div><div id="ct"><div class="card">Считаю…</div></div>
+      <div id="cs" hidden><input id="cq" type="search" class="s-search" placeholder="Найти точку: название или ID" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <div id="cl"></div><div id="cu"></div>`;
+    const $ = s => el.querySelector(s);
+    const inp = $('#cq'); inp.value = params.q;
+    let seq = 0, timer;
+    const set = p => { Object.assign(params, { limit: 30 }, p); load(); };
+
+    const draw = r => {
+      const one = r.months.length === 1, last = r.months[r.months.length - 1], short = m => MONTHS[m].slice(0, 3).toLowerCase();
+      const periodName = one ? MONTHS[last].toLowerCase() : `${short(r.months[0])}–${short(last)}`;
+      const sum = a => r.months.reduce((x, m) => x + a[m], 0), a = sum(r.y25), b = sum(r.y26);
+      const names = r.regions.map(g => g.name).sort((x, y) => x.localeCompare(y, 'ru'));
+      const periods = [...(r.partial && r.lastMonth ? [['done', `Янв–${short(r.lastMonth - 1)}`], ['year', 'Весь год']] : [['done', 'Весь год']]), ...MONTHS.map((n, m) => [m, n.slice(0, 3)])];
+      $('#cf').innerHTML = `<div class="s-chips">${periods.map(([k, t]) => `<button class="s-chip${k === params.period ? ' on' : ''}" data-p="${k}">${t}</button>`).join('')}</div>
+        ${names.length ? `<select class="s-search"><option value="">Все регионы</option>${names.map(n => `<option${n === params.region ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}`;
+      $('#cf').querySelectorAll('[data-p]').forEach(x => x.onclick = () => set({ period: /^\d+$/.test(x.dataset.p) ? +x.dataset.p : x.dataset.p }));
+      const on = $('#cf .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
+      if ($('#cf select')) $('#cf select').onchange = e => set({ region: e.target.value });
+
+      const partialShown = r.partial && r.months.includes(r.lastMonth);
+      const avg = (x, n) => (n ? x / r.months.length / n : 0);
+      $('#ct').innerHTML = `
+        ${r.unitMismatch ? `<div class="card">⚠️ В файлах разные показатели: в 2025 «${esc(r.unit25)}», в 2026 «${esc(r.unit)}». Сравнение может быть неверным.</div>` : ''}
+        <div class="ev-stats"><div><b>${salesNum(b)}</b><span>${esc(r.unit)} за ${periodName} 2026<br>${cmpDelta(a, b)} к 2025 (${salesNum(a)})</span></div>
+          <div><b>${salesNum(Math.round(r.active26))}</b><span>${one ? 'Точек с покупками' : 'Точек с покупками в месяц'}<br>в 2025: ${salesNum(Math.round(r.active25))}</span></div></div>
+        ${partialShown ? `<div class="s-h">${MONTHS[r.lastMonth]} 2026 ещё не закончен, а 2025 взят целиком, поэтому сравнение занижено.</div>` : ''}
+        <div class="card"><b>По месяцам, ${esc(r.unit)}</b>${cmpKey}${cmpMonths(r.y25, r.y26, r.partial ? r.lastMonth : null)}
+          <p class="cmp-note">На точку в месяц: ${salesNum(avg(b, r.active26))} (в 2025: ${salesNum(avg(a, r.active25))})</p></div>
+        ${r.regions.length ? `<details class="card" id="rg"${params.regionsOpen ? ' open' : ''}><summary><b>По регионам</b> · ${periodName}</summary>${cmpKey}${(() => {
+          const max = Math.max(...r.regions.flatMap(g => [g.s25, g.s26]), 0);
+          return r.regions.map((g, i) => `<button class="cmp-row${g.name === params.region ? ' on' : ''}" data-g="${i}"><span>${esc(g.name)}</span>${cmpBars(g.s25, g.s26, max)}</button>`).join('');
+        })()}<p class="cmp-note">Точка целиком относится к своему основному региону. Поэтому продажи из «Other» здесь попадают в настоящий регион, если он известен по другим продажам точки.</p></details>` : ''}
+        <div class="s-h">Точки по группам, ${periodName}</div>
+        <div class="cmp-cats">${CMP_CATS.map(([k, t]) => `<button data-c="${k}" class="${!params.q.trim() && k === params.cat ? 'on' : ''}">${t}<b>${r.cats[k].n.toLocaleString('ru-RU')}</b><small class="${r.cats[k].d < 0 ? 'cmp-bad' : 'cmp-good'}">${cmpSign(r.cats[k].d)} ${esc(r.unit)}</small></button>`).join('')}</div>
+        <div class="s-h">${params.q.trim() ? '' : esc(CMP_CATS.find(c => c[0] === params.cat)[2].replace('{m}', r.lastMonth ? `${MONTHS[r.lastMonth - 1].toLowerCase()} и ${MONTHS[r.lastMonth].toLowerCase()}` : MONTHS[0].toLowerCase()))}</div>`;
+      if ($('#rg')) $('#rg').ontoggle = e => { params.regionsOpen = e.target.open; };
+      $('#ct').querySelectorAll('[data-g]').forEach(x => x.onclick = () => { const n = r.regions[+x.dataset.g].name; set({ region: n === params.region ? '' : n }); });
+      $('#ct').querySelectorAll('[data-c]').forEach(x => x.onclick = () => { inp.value = ''; tg?.HapticFeedback?.impactOccurred('light'); set({ cat: x.dataset.c, q: '' }); });
+
+      $('#cs').hidden = false;
+      const label = Object.fromEntries([...CMP_CATS, ['same', 'Без изменений']]);
+      const searching = !!params.q.trim();
+      $('#cl').innerHTML = `
+        ${searching ? `<div class="s-h">Найдено: ${r.total.toLocaleString('ru-RU')}</div>` : `<div class="s-chips">${[['d', ['lost', 'oldid'].includes(params.cat) ? 'Сначала крупные' : 'По изменению'], ['s26', 'Объём 2026'], ['s25', 'Объём 2025']].map(([k, t]) => `<button class="s-chip${k === params.sort ? ' on' : ''}" data-s="${k}">${t}</button>`).join('')}</div>`}
+        ${r.items.length ? r.items.map((o, i) => cmpItem(o, i, searching ? label[o.cat] : '')).join('') : `<div class="card">${searching ? 'Ничего похожего не нашлось.' : 'В этой группе точек нет.'}</div>`}
+        ${r.total > r.items.length ? `<button class="btn ghost" id="more">Показать ещё (${r.items.length} из ${r.total.toLocaleString('ru-RU')})</button>` : ''}`;
+      $('#cl').querySelectorAll('[data-s]').forEach(x => x.onclick = () => set({ sort: x.dataset.s }));
+      $('#cl').querySelectorAll('[data-i]').forEach(x => x.onclick = () => go('salesCompareOutlet', { o: r.items[+x.dataset.i], unit: r.unit, months: r.months, period: params.period, partial: r.partial ? r.lastMonth : null }));
+      if ($('#more')) $('#more').onclick = () => set({ limit: params.limit + 60 });
+      $('#cu').innerHTML = `<div class="s-h">Продажи 2026 обновлены ${ruDate(r.updatedAt.slice(0, 10))}</div>${r.canUpload ? '<button class="btn ghost" id="c25">Заменить файл за 2025 год</button>' : ''}`;
+      if ($('#c25')) $('#c25').onclick = () => go('salesImport', { year: 2025 });
+    };
+    const load = async () => {
+      const n = ++seq;
+      const r = await salesApi('/api/sales-compare', { period: params.period, region: params.region, cat: params.cat, q: params.q, sort: params.sort, limit: params.limit });
+      if (n !== seq) return;
+      if (r.ok && !r.missing && !r.mismatch) return draw(r);
+      $('#cs').hidden = true; $('#cf').innerHTML = ''; $('#cl').innerHTML = '';
+      $('#ct').innerHTML = `<div class="card">${!r.ok ? esc(r.error || 'Не удалось загрузить')
+        : r.mismatch ? 'В файлах 2025 и 2026 года разные показатели (сумма и количество), сравнить их нельзя.'
+        : `Продажи за ${r.missing} год ещё не загружены.${r.canUpload ? ' Нажмите кнопку ниже и выберите файл.' : ''}`}</div>`;
+      $('#cu').innerHTML = r.ok && r.canUpload ? `<button class="btn" id="cup">📥 Загрузить продажи ${r.missing || 2025}</button>` : '';
+      if ($('#cup')) $('#cup').onclick = () => go('salesImport', { year: r.missing || 2025 });
+    };
+    inp.oninput = () => { clearTimeout(timer); timer = setTimeout(() => set({ q: inp.value }), 250); };
+    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    load();
+  },
+
+  // Карточка точки в сравнении: оба года по месяцам, ID и возможные пары
+  salesCompareOutlet(el, params) {
+    const { o, unit, months } = params;
+    const how = { id: 'по ID', name: 'по названию', similar: 'по похожему названию и адресу на карте, проверьте' }[o.how];
+    const ids = a => (a.length ? a.join(', ') : '');
+    const label = Object.fromEntries([...CMP_CATS, ['same', 'Без изменений']])[o.cat];
+    el.innerHTML = `
+      <h2>${esc(o.name)}</h2><p class="sub">${esc([label, o.region].filter(Boolean).join(' · '))}</p>
+      <div class="ev-stats"><div><b>${salesNum(o.s26)}</b><span>${esc(unit)} в 2026 (${months.length === 1 ? MONTHS[months[0]].toLowerCase() : `${months.length} мес.`})<br>${cmpDelta(o.s25, o.s26)}</span></div>
+        <div><b>${salesNum(o.s25)}</b><span>${esc(unit)} в 2025<br>за те же месяцы</span></div></div>
+      <div class="card"><b>По месяцам, ${esc(unit)}</b>${cmpKey}${cmpMonths(o.y25, o.y26, params.partial)}</div>
+      <div class="card cmp-info">
+        ${o.old.length ? `<p>В 2025 называлась: <b>${esc(o.old.join('; '))}</b></p>` : ''}
+        ${ids(o.ids25) ? `<p>ID в 2025: <b>${esc(ids(o.ids25))}</b></p>` : ''}${ids(o.ids26) ? `<p>ID в 2026: <b>${esc(ids(o.ids26))}</b></p>` : ''}
+        ${o.last ? `<p>${cmpLast(o).replace(/^./, c => c.toUpperCase())}</p>` : ''}
+        <p>${how ? `Продажи двух лет соединены ${how}.` : ['new', 'newid'].includes(o.cat) ? 'В продажах 2025 года такой точки нет.' : 'В продажах 2026 года такой точки нет.'}</p>
+        ${o.hint && ['lost', 'oldid'].includes(o.cat) ? `<p>Рядом на карте появился новый ID: <b>${esc(o.hint)}</b>. Возможно, это та же точка.</p>` : ''}</div>
+      <div id="sim"></div>`;
+    if (!['lost', 'oldid', 'new', 'newid'].includes(o.cat)) return;
+    salesApi('/api/sales-compare', { period: params.period, similar: o.no }).then(r => {
+      const box = el.querySelector('#sim');
+      if (!box || !r.ok || !r.items?.length) return;
+      box.innerHTML = `<div class="s-h">Возможно, это та же точка под новым ID</div>${r.items.map((x, i) => cmpItem(x, i, Object.fromEntries(CMP_CATS)[x.cat])).join('')}`;
+      box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => go('salesCompareOutlet', { ...params, o: r.items[+b.dataset.i] }));
+    });
+  },
+
+  // Загрузка файла продаж владельцем. Файл читается на устройстве, на сервер уходят только итоги по точкам
+  salesImport(el, params) {
+    const year = params.year || 2026;
+    el.innerHTML = `
+      <h2>📥 Файл продаж ${year}</h2><p class="sub">Excel (.xlsx) или CSV любого размера. Можно выбрать несколько файлов сразу, например по кварталам.</p>
       <label class="upload" id="fl"><span class="ico">📄</span><span class="t">Выбрать файл<small>Удобнее с компьютера, если файл большой</small></span>
         <input type="file" id="f" multiple accept=".xlsx,.xlsm,.csv,.txt"></label>
       <div id="map"></div><div id="res"></div>`;
@@ -799,13 +904,13 @@ const screens = {
     };
 
     const drawMap = async sheet => {
-      pre = await SalesImport.preview(books[0], sheet === '*' ? books[0].main : sheet);
+      pre = await SalesImport.preview(books[0], sheet === '*' ? books[0].main : sheet, year);
       const sheets = books[0].sheets;
       const opts = sel => `<option value="">— нет —</option>` + pre.headers.map((h, i) => (h ? `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(h)}</option>` : '')).join('');
       const wide = pre.months.length >= 2;
       $('#map').innerHTML = `<div class="card"><b>Проверьте столбцы</b>
         ${sheets.length > 1 ? `<div class="field"><label>Лист</label><select id="sheet">${sheets.map((s, i) => `<option value="${i}"${String(i) === String(sheet) ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="*"${sheet === '*' ? ' selected' : ''}>Все листы</option></select></div>` : ''}
-        ${SalesImport.FIELDS.filter(f => !(wide && f.long)).map(f => `<div class="field"><label>${f.label}${f.required ? ' <span class="req">*</span>' : ''}</label><select data-f="${f.id}">${opts(pre.map[f.id])}</select></div>`).join('')}
+        ${SalesImport.FIELDS.filter(f => !(wide && f.long) && !(f.base && year === 2026)).map(f => `<div class="field"><label>${f.label}${f.required ? ' <span class="req">*</span>' : ''}</label><select data-f="${f.id}">${opts(pre.map[f.id])}</select></div>`).join('')}
         ${wide ? `<p>Месяцы найдены в столбцах: ${esc(pre.months.map(m => pre.headers[m.col]).join(', '))}</p>` : ''}</div>
         <button class="btn" id="calc">Посчитать</button>`;
       if ($('#sheet')) $('#sheet').onchange = e => { $('#res').innerHTML = ''; drawMap(e.target.value === '*' ? '*' : +e.target.value).catch(x => { $('#map').innerHTML = fail(x); }); };
@@ -814,7 +919,7 @@ const screens = {
         $('#map').querySelectorAll('[data-f]').forEach(s => { if (s.value !== '') map[s.dataset.f] = +s.value; });
         const btn = $('#calc'); btn.disabled = true;
         try {
-          const agg = await SalesImport.aggregate(books, { sheet, pre, map, onProgress: n => { btn.textContent = `Обработано строк: ${n.toLocaleString('ru-RU')}`; } });
+          const agg = await SalesImport.aggregate(books, { sheet, pre, map, year, onProgress: n => { btn.textContent = `Обработано строк: ${n.toLocaleString('ru-RU')}`; } });
           drawResult(agg);
         } catch (e) { $('#res').innerHTML = fail(e); }
         btn.disabled = false; btn.textContent = 'Посчитать';
@@ -854,9 +959,9 @@ const screens = {
         let r = { ok: true };
         for (let p = 0; p < parts && r.ok; p++) {
           btn.textContent = `Загружаю ${p + 1} из ${parts}…`;
-          r = await salesApi('/api/sales-upload', { uploadId, part: p, rows: rows.slice(p * SIZE, (p + 1) * SIZE) });
+          r = await salesApi('/api/sales-upload', { year, uploadId, part: p, rows: rows.slice(p * SIZE, (p + 1) * SIZE) });
         }
-        if (r.ok) r = await salesApi('/api/sales-upload', { uploadId, commit: true, parts, metrics: agg.metrics });
+        if (r.ok) r = await salesApi('/api/sales-upload', { year, uploadId, commit: true, parts, metrics: agg.metrics });
         btn.disabled = false; btn.textContent = 'Загрузить в приложение';
         if (!r.ok) return toast(r.error || 'Не удалось загрузить');
         tg?.HapticFeedback?.notificationOccurred('success');
@@ -1016,6 +1121,33 @@ const salesValue = (o, { metric, month }) => {
 };
 const salesMetricSwitch = (metrics, on) => `<div class="s-chips">${['amount', 'qty'].map(k =>
   `<button class="s-chip${k === on ? ' on' : ''}" data-k="${k}">${esc(metrics[k])}</button>`).join('')}</div>`;
+
+// ---------- Сравнение 2025 и 2026 ----------
+const CMP_CATS = [
+  ['lost', 'Пропали', 'Покупали в 2025, а в 2026 нет покупок за {m}'],
+  ['down', 'Снизились', 'Покупают, но меньше, чем за те же месяцы 2025'],
+  ['up', 'Выросли', 'Покупают больше, чем за те же месяцы 2025'],
+  ['new', 'Новые', 'В 2025 году покупок не было'],
+  ['oldid', 'Старый ID без пары', 'Перестали покупать при смене дистрибьютора (апрель–октябрь 2026). Скорее всего, многие работают под новым ID, но связать их не удалось'],
+  ['newid', 'Новый ID без пары', 'Появились при смене дистрибьютора (май–ноябрь 2026). Часть из них — старые точки под новым ID'],
+];
+const cmpKey = '<div class="cmp-key"><span><i></i>2025</span><span><i class="now"></i>2026</span></div>';
+const cmpSign = d => (d > 0 ? '+' : d < 0 ? '−' : '') + salesNum(Math.abs(d));
+const cmpPct = (a, b) => { const p = Math.round((b / a - 1) * 100); return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toLocaleString('ru-RU') + '%'; };
+const cmpDelta = (a, b) => (a > 0 ? `<em class="${b < a ? 'cmp-bad' : 'cmp-good'}">${cmpPct(a, b)}</em>` : '<em>в 2025 не было</em>');
+const cmpBars = (a, b, max) => {
+  const w = v => (max > 0 ? Math.max(0, v / max * 100) : 0);
+  return `<div class="cmp-bars"><i><u style="width:${w(a)}%"></u><small>${a ? salesNum(a) : '—'}</small></i><i class="now"><u style="width:${w(b)}%"></u><small>${b ? salesNum(b) : '—'}</small></i></div>
+    <em class="${b < a ? 'cmp-bad' : 'cmp-good'}">${a > 0 ? cmpPct(a, b) : ''}</em>`;
+};
+// partial — номер незаконченного месяца: процент для него не показываем
+const cmpMonths = (a, b, partial) => {
+  const max = Math.max(...a, ...b, 0);
+  return MONTHS.map((n, m) => `<div class="cmp-row"><span>${n.slice(0, 3)}${m === partial ? '*' : ''}</span>${cmpBars(a[m], b[m], max).replace(/<em.*<\/em>$/, x => (m === partial ? '<em></em>' : x))}</div>`).join('')
+    + (partial !== null ? `<p class="cmp-note">* ${MONTHS[partial]} 2026 ещё не закончен</p>` : '');
+};
+const cmpLast = o => (o.last ? `последняя покупка: ${MONTHS[o.last[1]].slice(0, 3).toLowerCase()} ${o.last[0]}` : '');
+const cmpItem = (o, i, tag) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name)}<small>${esc([tag, o.region, o.old.length && 'раньше: ' + o.old[0]].filter(Boolean).join(' · '))}</small><small>${salesNum(o.s25)} → ${salesNum(o.s26)}${['lost', 'oldid'].includes(o.cat) ? ' · ' + cmpLast(o) : ''}</small></span><b class="s-val ${o.s26 < o.s25 ? 'cmp-bad' : 'cmp-good'}">${cmpSign(o.s26 - o.s25)}</b></button>`;
 
 function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
 function ruDT(s) { const [d, t] = String(s).split('T'); return `${ruDate(d)} ${t || ''}`.trim(); }
