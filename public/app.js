@@ -826,7 +826,7 @@ const screens = {
       const label = Object.fromEntries([...CMP_CATS, ['same', 'Без изменений']]);
       const searching = !!params.q.trim();
       $('#cl').innerHTML = `
-        ${searching ? `<div class="s-h">Найдено: ${r.total.toLocaleString('ru-RU')}</div>` : `<div class="s-chips">${[['d', params.cat === 'lost' ? 'Сначала крупные' : 'По изменению'], ['s26', 'Объём 2026'], ['s25', 'Объём 2025']].map(([k, t]) => `<button class="s-chip${k === params.sort ? ' on' : ''}" data-s="${k}">${t}</button>`).join('')}</div>`}
+        ${searching ? `<div class="s-h">Найдено: ${r.total.toLocaleString('ru-RU')}</div>` : `<div class="s-chips">${[['d', ['lost', 'oldid'].includes(params.cat) ? 'Сначала крупные' : 'По изменению'], ['s26', 'Объём 2026'], ['s25', 'Объём 2025']].map(([k, t]) => `<button class="s-chip${k === params.sort ? ' on' : ''}" data-s="${k}">${t}</button>`).join('')}</div>`}
         ${r.items.length ? r.items.map((o, i) => cmpItem(o, i, searching ? label[o.cat] : '')).join('') : `<div class="card">${searching ? 'Ничего похожего не нашлось.' : 'В этой группе точек нет.'}</div>`}
         ${r.total > r.items.length ? `<button class="btn ghost" id="more">Показать ещё (${r.items.length} из ${r.total.toLocaleString('ru-RU')})</button>` : ''}`;
       $('#cl').querySelectorAll('[data-s]').forEach(x => x.onclick = () => set({ sort: x.dataset.s }));
@@ -867,13 +867,14 @@ const screens = {
         ${o.old.length ? `<p>В 2025 называлась: <b>${esc(o.old.join('; '))}</b></p>` : ''}
         ${ids(o.ids25) ? `<p>ID в 2025: <b>${esc(ids(o.ids25))}</b></p>` : ''}${ids(o.ids26) ? `<p>ID в 2026: <b>${esc(ids(o.ids26))}</b></p>` : ''}
         ${o.last ? `<p>${cmpLast(o).replace(/^./, c => c.toUpperCase())}</p>` : ''}
-        <p>${how ? `Продажи двух лет соединены ${how}.` : o.cat === 'new' ? 'В продажах 2025 года такой точки нет.' : 'В продажах 2026 года такой точки нет.'}</p></div>
+        <p>${how ? `Продажи двух лет соединены ${how}.` : ['new', 'newid'].includes(o.cat) ? 'В продажах 2025 года такой точки нет.' : 'В продажах 2026 года такой точки нет.'}</p>
+        ${o.hint && ['lost', 'oldid'].includes(o.cat) ? `<p>Рядом на карте появился новый ID: <b>${esc(o.hint)}</b>. Возможно, это та же точка.</p>` : ''}</div>
       <div id="sim"></div>`;
-    if (!['lost', 'new'].includes(o.cat)) return;
+    if (!['lost', 'oldid', 'new', 'newid'].includes(o.cat)) return;
     salesApi('/api/sales-compare', { period: params.period, similar: o.no }).then(r => {
       const box = el.querySelector('#sim');
       if (!box || !r.ok || !r.items?.length) return;
-      box.innerHTML = `<div class="s-h">Возможно, это та же точка под новым ID</div>${r.items.map((x, i) => cmpItem(x, i, x.cat === 'new' ? 'Новая' : 'Пропала')).join('')}`;
+      box.innerHTML = `<div class="s-h">Возможно, это та же точка под новым ID</div>${r.items.map((x, i) => cmpItem(x, i, Object.fromEntries(CMP_CATS)[x.cat])).join('')}`;
       box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => go('salesCompareOutlet', { ...params, o: r.items[+b.dataset.i] }));
     });
   },
@@ -1127,6 +1128,8 @@ const CMP_CATS = [
   ['down', 'Снизились', 'Покупают, но меньше, чем за те же месяцы 2025'],
   ['up', 'Выросли', 'Покупают больше, чем за те же месяцы 2025'],
   ['new', 'Новые', 'В 2025 году покупок не было'],
+  ['oldid', 'Старый ID без пары', 'Перестали покупать при смене дистрибьютора (апрель–октябрь 2026). Скорее всего, многие работают под новым ID, но связать их не удалось'],
+  ['newid', 'Новый ID без пары', 'Появились при смене дистрибьютора (май–ноябрь 2026). Часть из них — старые точки под новым ID'],
 ];
 const cmpKey = '<div class="cmp-key"><span><i></i>2025</span><span><i class="now"></i>2026</span></div>';
 const cmpSign = d => (d > 0 ? '+' : d < 0 ? '−' : '') + salesNum(Math.abs(d));
@@ -1144,7 +1147,7 @@ const cmpMonths = (a, b, partial) => {
     + (partial !== null ? `<p class="cmp-note">* ${MONTHS[partial]} 2026 ещё не закончен</p>` : '');
 };
 const cmpLast = o => (o.last ? `последняя покупка: ${MONTHS[o.last[1]].slice(0, 3).toLowerCase()} ${o.last[0]}` : '');
-const cmpItem = (o, i, tag) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name)}<small>${esc([tag, o.region, o.old.length && 'раньше: ' + o.old[0]].filter(Boolean).join(' · '))}</small><small>${salesNum(o.s25)} → ${salesNum(o.s26)}${o.cat === 'lost' ? ' · ' + cmpLast(o) : ''}</small></span><b class="s-val ${o.s26 < o.s25 ? 'cmp-bad' : 'cmp-good'}">${cmpSign(o.s26 - o.s25)}</b></button>`;
+const cmpItem = (o, i, tag) => `<button class="row" data-i="${i}"><span class="t">${esc(o.name)}<small>${esc([tag, o.region, o.old.length && 'раньше: ' + o.old[0]].filter(Boolean).join(' · '))}</small><small>${salesNum(o.s25)} → ${salesNum(o.s26)}${['lost', 'oldid'].includes(o.cat) ? ' · ' + cmpLast(o) : ''}</small></span><b class="s-val ${o.s26 < o.s25 ? 'cmp-bad' : 'cmp-good'}">${cmpSign(o.s26 - o.s25)}</b></button>`;
 
 function todayStr() { return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); }
 function ruDT(s) { const [d, t] = String(s).split('T'); return `${ruDate(d)} ${t || ''}`.trim(); }

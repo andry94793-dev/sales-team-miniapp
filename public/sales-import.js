@@ -16,12 +16,14 @@ window.SalesImport = (() => {
     { id: 'pairId', label: 'ID этой точки в 2026', base: true },
     { id: 'pairName', label: 'Название этой точки в 2026', base: true },
     { id: 'pairHow', label: 'Как найдена пара', base: true },
+    { id: 'pairHint', label: 'Возможная пара', base: true },
   ];
   // Проверяются сверху вниз: сначала точные названия, потом похожие. Столбец достаётся только одному полю
   const GUESS = [
     ['pairId', /^id 2026$/],
     ['pairName', /^название 2026$/],
     ['pairHow', /^способ$/],
+    ['pairHint', /^возможная пара$/],
     ['legal', /^другие названия$/],
     ['code', /^(id|код|code)$|(^|[^a-zа-я])(id|код|code|номер|№)([^a-zа-я].*)?(точк|тт|outlet|клиент|customer|контрагент)|(outlet|customer|client|точк[аи]|клиента?)[ _]*(id|код|code)/],
     ['legal', /юр|legal|организац/],
@@ -359,7 +361,7 @@ window.SalesImport = (() => {
           const id = (code || (name + '|' + (legal || address)).toLowerCase());
           const key = [channel, id, region, district].join('\u0000');
           let o = out.get(key);
-          if (!o) out.set(key, o = { id, code, region, district, names: new Set(), legals: new Set(), address, pair: ['pairId', 'pairName', 'pairHow'].map(get), amount: Array(12).fill(0), qty: Array(12).fill(0), channel });
+          if (!o) out.set(key, o = { id, code, region, district, names: new Set(), legals: new Set(), address, pair: ['pairId', 'pairName', 'pairHow', 'pairHint'].map(get), amount: Array(12).fill(0), qty: Array(12).fill(0), channel });
           if (name) o.names.add(name);
           if (legal) o.legals.add(legal);
           if (address) o.address = address;
@@ -426,7 +428,7 @@ window.SalesImport = (() => {
   }
 
   // Строки для сервера: [id, название, юр. лицо и другие названия, адрес, суммы[12], количества[12], регион, район, № точки,
-  // и для 2025 года: ID, названия точки в 2026 году и способ].
+  // и для 2025 года: ID, названия точки в 2026 году, способ и возможная пара].
   // Если точка есть в нескольких регионах, у неё несколько строк с одним № точки
   function collect(agg, picked) {
     const outlets = new Map(), parts = new Map(), r2 = x => Math.round(x * 100) / 100;
