@@ -8,6 +8,7 @@ window.SalesImport = (() => {
     { id: 'legal', label: 'Юридическое название' },
     { id: 'address', label: 'Адрес / район' },
     { id: 'region', label: 'Регион' },
+    { id: 'sku', label: 'SKU' },
     { id: 'channel', label: 'Канал (Хорека, розница…)' },
     { id: 'date', label: 'Дата или месяц', long: true },
     { id: 'year', label: 'Год (если отдельным столбцом)', long: true },
@@ -20,6 +21,8 @@ window.SalesImport = (() => {
   ];
   // Проверяются сверху вниз: сначала точные названия, потом похожие. Столбец достаётся только одному полю
   const GUESS = [
+    ['sku', /^(sku|скю)$/],
+    ['sku', /sku|скю|номенклатур|ассортимент|^товар|^продукт|product/],
     ['pairId', /^id 2026$/],
     ['pairName', /^название 2026$/],
     ['pairHow', /^способ$/],
@@ -65,6 +68,16 @@ window.SalesImport = (() => {
     return x ? ['Ташкентская область', x[1]] : null;
   }
   const placeOr = v => place(v) || [clean(v), ''];
+
+  // Один продукт в выгрузке записан десятком способов: «Red Bull 0,25л.», «Напиток … 250ml», «БОНУС …»
+  const EDITIONS = [[/sugar ?free/, 'Sugar Free'], [/water ?melon/, 'WaterMelon'], [/apricot/, 'Apricot Strawberry'], [/peach/, 'Peach Edition']];
+  const SIZES = [[/0[.,]473|473/, '0,473 л'], [/0[.,]35|355|350/, '0,35 л'], [/0[.,]25|250/, '0,25 л']];
+  function skuOf(v) {
+    const s = clean(v).toLowerCase(), find = list => list.find(([re]) => re.test(s))?.[1];
+    const edition = find(EDITIONS), size = find(SIZES);
+    if (!edition && !size) return clean(v).slice(0, 60);
+    return [edition, size || '0,25 л'].filter(Boolean).join(' ');
+  }
 
   const MON = [/^(янв|январь|января|jan|january)$/, /^(фев|февр|февраль|февраля|feb|february)$/, /^(мар|март|марта|mar|march)$/,
     /^(апр|апрель|апреля|apr|april)$/, /^(май|мая|may)$/, /^(июн|июнь|июня|jun|june)$/, /^(июл|июль|июля|jul|july)$/,
@@ -160,6 +173,18 @@ window.SalesImport = (() => {
   }
   const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0) - 64; if (k < 1 || k > 26) break; n = n * 26 + k; } return n - 1; };
 
+  // Поля сводной таблицы и списки их значений; вычисленные Excel поля (databaseField="0") в строках не записаны
+  function pivotFields(xml) {
+    return (xml.match(/<cacheField\s[\s\S]*?(?:<\/cacheField>|\/>(?=\s*(?:<cacheField\s|<\/cacheFields>)))/g) || []).flatMap(f => {
+      const head = f.slice(0, f.indexOf('>'));
+      if (attr(head, 'databaseField') === '0') return [];
+      const items = [], body = f.match(/<sharedItems(?:\s[^>]*[^/])?>([\s\S]*?)<\/sharedItems>/)?.[1] || '';
+      const re = /<([snmdbe])(?:\s([^>]*?))?(?:\/>|>[\s\S]*?<\/\1>)/g; let m;
+      while ((m = re.exec(body))) { const v = attr(m[2] || '', 'v'); items.push(m[1] === 'm' || m[1] === 'e' || v === null ? undefined : m[1] === 'n' ? +v : v); }
+      return [{ name: attr(head, 'name') || '', items }];
+    });
+  }
+
   async function openXlsx(file) {
     const zip = await zipEntries(file);
     const text = async name => (zip.has(name) ? new Response(await entryStream(file, zip.get(name))).text() : '');
@@ -199,7 +224,32 @@ window.SalesImport = (() => {
         return onRow(row);
       });
     };
-    return { file: file.name, sheets, rows, main: sheets.reduce((b, s, i) => (s.size > sheets[b].size ? i : b), 0) };
+    // Под сводной таблицей Excel хранит исходные строки, в них есть ID и SKU, даже если на листе их не видно
+    for (const name of zip.keys()) {
+      const n = name.match(/^xl\/pivotCache\/pivotCacheRecords(\d*)\.xml$/);
+      if (!n) continue;
+      const fields = pivotFields(await text(`xl/pivotCache/pivotCacheDefinition${n[1]}.xml`));
+      const names = fields.map(f => f.name.trim().toLowerCase());
+      if (!names.includes('point of sale') || !names.some(x => x === 'su' || x === 'sum') || !names.includes('id outlet')) continue;
+      sheets.push({ name: 'Все строки под сводной таблицей', path: name, size: Infinity, fields });
+      break;
+    }
+    const pivotRows = async (sheet, onRow) => {
+      if (onRow(sheet.fields.map(f => f.name)) === false) return;
+      await eachPart(await entryStream(file, zip.get(sheet.path)), '</r>', part => {
+        const at = part.lastIndexOf('<r>'), row = []; let col = 0, m;
+        const re = /<([xsndbme])(?:\s([^>]*?))?\/?>/g;
+        re.lastIndex = at < 0 ? 0 : at + 3;
+        while ((m = re.exec(part))) {
+          const v = attr(m[2] || '', 'v'), c = col++;
+          if (m[1] === 'm' || m[1] === 'e' || v === null) continue;
+          row[c] = m[1] === 'x' ? sheet.fields[c]?.items[+v] : m[1] === 'n' ? +v : v;
+        }
+        return onRow(row);
+      });
+    };
+    const read = rows;
+    return { file: file.name, sheets, rows: (i, onRow) => (sheets[i].fields ? pivotRows(sheets[i], onRow) : read(i, onRow)), main: sheets.reduce((b, s, i) => (s.size > sheets[b].size ? i : b), 0) };
   }
 
   // ---------- CSV ----------
@@ -272,7 +322,7 @@ window.SalesImport = (() => {
     }
     return { map, months };
   }
-  async function preview(book, sheet, year) {
+  async function preview(book, sheet, year = 2026) {
     const rows = [];
     await book.rows(sheet, r => { rows.push(Array.from(r, clean)); return rows.length < 40; });
     let best = null;
@@ -321,12 +371,13 @@ window.SalesImport = (() => {
   }
 
   // ---------- Подсчёт ----------
-  async function aggregate(books, { sheet, pre, map, year, onProgress }) {
+  async function aggregate(books, { sheet, pre, map, year = 2026, onProgress }) {
     const wide = pre.months.length >= 2;
     if (map.name === undefined) throw new Error('Выберите столбец с названием точки.');
     if (!wide && map.date === undefined) throw new Error('Выберите столбец с датой или месяцем.');
     if (!wide && map.amount === undefined && map.qty === undefined) throw new Error('Выберите столбец с суммой или количеством.');
     const has = k => (wide ? pre.months.some(m => m.key === k) : map[k] !== undefined);
+    const skuKey = has('qty') ? 'qty' : 'amount';
     const out = new Map(), channels = new Map(), notes = [];
     let grand = null; // «Общий итог» из файла, чтобы сверить
     let read = 0, noDate = 0, otherYear = 0, noName = 0;
@@ -348,7 +399,7 @@ window.SalesImport = (() => {
             throw new Error(`В файле ${where} нет столбца «${missing || 'месяцы'}».`);
           }
         }
-        let i = -1, lastRegion = '';
+        let i = -1, lastRegion = '', lastRow = null;
         const add = (r, vals, where) => { // where: [регион, район] или null
           const [region, district] = where || ['', ''];
           const get = f => (cols[f] === undefined ? '' : clean(r[cols[f]]));
@@ -361,11 +412,15 @@ window.SalesImport = (() => {
           const id = (code || (name + '|' + (legal || address)).toLowerCase());
           const key = [channel, id, region, district].join('\u0000');
           let o = out.get(key);
-          if (!o) out.set(key, o = { id, code, region, district, names: new Set(), legals: new Set(), address, pair: ['pairId', 'pairName', 'pairHow', 'pairHint'].map(get), amount: Array(12).fill(0), qty: Array(12).fill(0), channel });
+          if (!o) out.set(key, o = { id, code, region, district, names: new Set(), legals: new Set(), address, pair: ['pairId', 'pairName', 'pairHow', 'pairHint'].map(get), amount: Array(12).fill(0), qty: Array(12).fill(0), sku: {}, channel });
           if (name) o.names.add(name);
           if (legal) o.legals.add(legal);
           if (address) o.address = address;
           for (const [k, m, v] of vals) o[k][m] += v;
+          if (cols.sku !== undefined) {
+            const s = o.sku[skuOf(r[cols.sku]) || 'SKU не указан'] ||= Array(12).fill(0);
+            for (const [k, m, v] of vals) if (k === skuKey) s[m] += v;
+          }
         };
         const pivot = []; // строки сводной таблицы без отдельного столбца региона
         await book.rows(s, r => {
@@ -380,6 +435,12 @@ window.SalesImport = (() => {
             if (total) { grand = (grand || 0) + sum; return; }
             if (/\s(итог|total)$/i.test(first)) return; // «Самаркандская область Итог»
             if (cols.region === undefined) return void pivot.push({ r, vals, name, total: sum });
+            // в табличной сводной повторяющиеся подписи пустые: строка продолжает точку из строки выше
+            if (cols.sku !== undefined && cols.region !== undefined) {
+              const keys = ['name', 'code', 'legal', 'address', 'channel'].map(f => cols[f]).filter(c => c !== undefined);
+              if (lastRow && !name && (cols.code === undefined || !clean(r[cols.code]))) for (const c of keys) r[c] = lastRow[c];
+              lastRow = r;
+            }
             // регион в сводной подписан только в первой строке группы
             const own = clean(r[cols.region]);
             if (own) lastRegion = own;
@@ -398,6 +459,7 @@ window.SalesImport = (() => {
       }
     }
     onProgress?.(read);
+    if (!out.size && otherYear) throw new Error(`В этом файле продажи за другой год, а здесь загружается ${year}. Выберите другой файл.`);
     if (!out.size) throw new Error(`Не нашёл продаж за ${year} год. Проверьте выбранные столбцы.`);
     const n = x => x.toLocaleString('ru-RU');
     if (map.channel === undefined && !wide) notes.push('Столбец канала не выбран: в загрузку попадут все точки из файла, не только Хорека.');
@@ -407,6 +469,8 @@ window.SalesImport = (() => {
       if (Math.abs(got - grand) > 1) notes.push(`Не сходится: «Общий итог» в файле ${n(Math.round(grand))}, а посчитано ${n(Math.round(got))}. Не загружайте и проверьте файл.`);
     }
     if (![...out.values()].some(o => o.region)) notes.push('Региона в файле нет: разбивки по регионам не будет.');
+    if (map.sku === undefined) notes.push('Столбца SKU в файле нет: продаж по SKU не будет.');
+    if (map.code === undefined) notes.push('Столбца ID в файле нет: ID точек не будет, точки различаются по названию.');
     if (otherYear) notes.push(`Строк за другие годы (не вошли): ${n(otherYear)}`);
     if (noDate) notes.push(`Строк без понятной даты (не вошли): ${n(noDate)}`);
     if (noName) notes.push(`Строк без названия точки (не вошли): ${n(noName)}`);
@@ -428,9 +492,10 @@ window.SalesImport = (() => {
   }
 
   // Строки для сервера: [id, название, юр. лицо и другие названия, адрес, суммы[12], количества[12], регион, район, № точки,
-  // и для 2025 года: ID, названия точки в 2026 году, способ и возможная пара].
+  // и для 2025 года: ID, названия точки в 2026 году, способ и возможная пара, продажи по SKU].
   // Если точка есть в нескольких регионах, у неё несколько строк с одним № точки
   function collect(agg, picked) {
+    const addSku = (to, from) => { for (const [k, v] of Object.entries(from)) { const t = to[k] ||= Array(12).fill(0); v.forEach((x, m) => { t[m] += x; }); } };
     const outlets = new Map(), parts = new Map(), r2 = x => Math.round(x * 100) / 100;
     for (const o of agg.out.values()) {
       if (picked && !picked.has(o.channel)) continue;
@@ -440,12 +505,14 @@ window.SalesImport = (() => {
       for (const n of o.legals) t.legals.add(n);
       t.address ||= o.address;
       const key = [o.id, o.region, o.district].join('\u0000'), p = parts.get(key);
-      if (!p) { parts.set(key, { t, region: o.region, district: o.district, amount: [...o.amount], qty: [...o.qty] }); continue; }
+      if (!p) { const sku = {}; addSku(sku, o.sku); parts.set(key, { t, region: o.region, district: o.district, amount: [...o.amount], qty: [...o.qty], sku }); continue; }
+      addSku(p.sku, o.sku);
       for (let m = 0; m < 12; m++) { p.amount[m] += o.amount[m]; p.qty[m] += o.qty[m]; }
     }
     for (const t of outlets.values()) Object.assign(t, titles(t.names, t.legals));
-    return [...parts.values()].map(({ t, region, district, amount, qty }) => [t.code, t.name || t.code, t.legal, t.address,
-      agg.metrics.amount ? amount.map(r2) : null, agg.metrics.qty ? qty.map(r2) : null, region, district, t.no, ...(t.pair.some(Boolean) ? t.pair : [])]);
+    return [...parts.values()].map(({ t, region, district, amount, qty, sku }) => [t.code, t.name || t.code, t.legal, t.address,
+      agg.metrics.amount ? amount.map(r2) : null, agg.metrics.qty ? qty.map(r2) : null, region, district, t.no, ...t.pair,
+      Object.fromEntries(Object.entries(sku).map(([k, v]) => [k, v.map(r2)]))]);
   }
   const outletCount = rows => new Set(rows.map(r => r[8])).size;
 
