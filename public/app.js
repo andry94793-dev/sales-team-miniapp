@@ -932,7 +932,7 @@ const screens = {
       const opts = sel => `<option value="">— нет —</option>` + pre.headers.map((h, i) => (h ? `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(h)}</option>` : '')).join('');
       const wide = pre.months.length >= 2;
       $('#map').innerHTML = `<div class="card"><b>Проверьте столбцы</b>
-        ${sheets.length > 1 ? `<div class="field"><label>Лист</label><select id="sheet">${sheets.map((s, i) => `<option value="${i}"${String(i) === String(sheet) ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="*"${sheet === '*' ? ' selected' : ''}>Все листы</option></select></div>` : ''}
+        ${sheets.length > 1 ? `<div class="field"><label>Лист</label><select id="sheet">${sheets.map((s, i) => `<option value="${i}"${String(i) === String(sheet) ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}${sheets.some(s => s.fields) ? '' : `<option value="*"${sheet === '*' ? ' selected' : ''}>Все листы</option>`}</select></div>` : ''}
         ${SalesImport.FIELDS.filter(f => !(wide && f.long) && !(f.base && year === 2026)).map(f => `<div class="field"><label>${f.label}${f.required ? ' <span class="req">*</span>' : ''}</label><select data-f="${f.id}">${opts(pre.map[f.id])}</select></div>`).join('')}
         ${wide ? `<p>Месяцы найдены в столбцах: ${esc(pre.months.map(m => pre.headers[m.col]).join(', '))}</p>` : ''}</div>
         <button class="btn" id="calc">Посчитать</button>`;
@@ -970,7 +970,7 @@ const screens = {
             return list.length ? `<p><b>По регионам</b></p>${list.map(([n, v]) => `<div class="s-month reg"><span>${esc(n)}</span><b>${salesNum(v)}</b></div>`).join('')}` : '';
           })()}
           ${agg.notes.map(n => `<p>ℹ️ ${esc(n)}</p>`).join('')}`;
-        $('#send').disabled = !rows.length;
+        $('#send').disabled = !rows.length || agg.mismatch;
       };
       $('#res').querySelectorAll('[data-c]').forEach(b => b.onchange = () => {
         const n = agg.channels[+b.dataset.c].name; b.checked ? picked.add(n) : picked.delete(n); draw();

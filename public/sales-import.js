@@ -249,7 +249,7 @@ window.SalesImport = (() => {
       });
     };
     const read = rows;
-    return { file: file.name, sheets, rows: (i, onRow) => (sheets[i].fields ? pivotRows(sheets[i], onRow) : read(i, onRow)), main: sheets.reduce((b, s, i) => (s.size > sheets[b].size ? i : b), 0) };
+    return { file: file.name, size: file.size, sheets, rows: (i, onRow) => (sheets[i].fields ? pivotRows(sheets[i], onRow) : read(i, onRow)), main: sheets.reduce((b, s, i) => (s.size > sheets[b].size ? i : b), 0) };
   }
 
   // ---------- CSV ----------
@@ -292,7 +292,7 @@ window.SalesImport = (() => {
         if (done) { if (cell || row.length) endRow(); return; }
       }
     };
-    return { file: file.name, sheets: [{ name: file.name }], rows, main: 0 };
+    return { file: file.name, size: file.size, sheets: [{ name: file.name }], rows, main: 0 };
   }
 
   async function open(file) {
@@ -370,6 +370,28 @@ window.SalesImport = (() => {
     return out;
   }
 
+  // Сводная, где в одном столбце друг под другом стоят точка, регион, ID и SKU в любом порядке.
+  // Каждый уровень повторяет те же продажи, поэтому складываются только строки самого нижнего
+  const isSku = name => /red ?bull|sugar ?free|water ?melon|apricot|peach edition/i.test(name) && /\d|free|melon|apricot|edition/i.test(name) && !/mchj|мчж|ооо|ooo/i.test(name)
+    || /^0[.,](25|35|473) ?(л|l)\.?$/i.test(name);
+  const kind = name => (/^\d{5,12}$/.test(name) ? 'code' : isSku(name) ? 'sku' : place(name) ? 'region' : 'name');
+  function splitNested(rows) {
+    const kinds = rows.map(r => kind(r.name));
+    if (kinds.filter(k => k === 'sku' || k === 'code').length < 2) return splitRegions(rows);
+    // порядок уровней виден по первым строкам: каждый следующий уровень стоит сразу под предыдущим
+    const order = [];
+    for (const k of kinds) { if (order.includes(k)) break; order.push(k); }
+    if (!order.includes('name')) return null;
+    const at = {}, out = []; let level = -1;
+    rows.forEach((r, i) => {
+      // под строкой не самого нижнего уровня всегда идёт следующий уровень, даже если точка названа как город
+      level = level + 1 < order.length ? level + 1 : Math.max(0, order.indexOf(kinds[i]));
+      at[order[level]] = r;
+      if (level === order.length - 1) out.push({ ...r, r: at.name.r, region: at.region?.name, sku: at.sku?.name, code: at.code?.name });
+    });
+    return out;
+  }
+
   // ---------- Подсчёт ----------
   async function aggregate(books, { sheet, pre, map, year = 2026, onProgress }) {
     const wide = pre.months.length >= 2;
@@ -379,10 +401,13 @@ window.SalesImport = (() => {
     const has = k => (wide ? pre.months.some(m => m.key === k) : map[k] !== undefined);
     const skuKey = has('qty') ? 'qty' : 'amount';
     const out = new Map(), channels = new Map(), notes = [];
-    let grand = null; // «Общий итог» из файла, чтобы сверить
+    let mismatch = false, grand = null; // «Общий итог» из файла, чтобы сверить
     let read = 0, noDate = 0, otherYear = 0, noName = 0;
 
     const nameOf = Object.fromEntries(Object.entries(map).map(([f, c]) => [f, pre.headers[c]]));
+    const same = books.find((x, i) => books.findIndex(y => y.file === x.file && y.size === x.size) !== i);
+    if (same) throw new Error(`Файл «${same.file}» выбран дважды, продажи посчитались бы два раза. Выберите его один раз.`);
+    const filled = Array(12).fill(null); // какой файл дал продажи за месяц
     for (let b = 0; b < books.length; b++) {
       const book = books[b];
       const list = sheet === '*' ? book.sheets.map((_, i) => i) : [b === 0 ? sheet : book.main];
@@ -399,11 +424,11 @@ window.SalesImport = (() => {
             throw new Error(`В файле ${where} нет столбца «${missing || 'месяцы'}».`);
           }
         }
-        let i = -1, lastRegion = '', lastRow = null;
-        const add = (r, vals, where) => { // where: [регион, район] или null
+        let i = -1;
+        const add = (r, vals, where, { sku, code: ownCode } = {}) => { // where: [регион, район] или null
           const [region, district] = where || ['', ''];
           const get = f => (cols[f] === undefined ? '' : clean(r[cols[f]]));
-          const name = get('name'), code = get('code');
+          const name = get('name'), code = ownCode ?? get('code');
           if (!vals.some(v => v[2])) return;
           if (!name && !code) { noName++; return; }
           const channel = get('channel');
@@ -417,11 +442,12 @@ window.SalesImport = (() => {
           if (legal) o.legals.add(legal);
           if (address) o.address = address;
           for (const [k, m, v] of vals) o[k][m] += v;
-          if (cols.sku !== undefined) {
-            const s = o.sku[skuOf(r[cols.sku]) || 'SKU не указан'] ||= Array(12).fill(0);
+          if (cols.sku !== undefined || sku) {
+            const s = o.sku[skuOf(sku ?? r[cols.sku]) || 'SKU не указан'] ||= Array(12).fill(0);
             for (const [k, m, v] of vals) if (k === skuKey) s[m] += v;
           }
         };
+        const flat = []; // строки таблицы «точки × месяцы» с отдельными столбцами региона или SKU
         const pivot = []; // строки сводной таблицы без отдельного столбца региона
         await book.rows(s, r => {
           if (++i <= cur.i) return;
@@ -429,22 +455,16 @@ window.SalesImport = (() => {
           if (!r.length) return;
           const first = clean(r.find(x => x !== undefined)), name = cols.name === undefined ? '' : clean(r[cols.name]);
           const total = TOTAL.test(first) || TOTAL.test(name) || (cols.code !== undefined && TOTAL.test(clean(r[cols.code])));
+          const subtotal = Object.values(cols).some(c => /\s(итог|total)$/i.test(clean(r[c])));
           if (wide) {
             const vals = cur.months.map(m => [m.key, m.m, parseNum(r[m.col])]);
             const sum = vals.reduce((x, v) => x + v[2], 0);
             if (total) { grand = (grand || 0) + sum; return; }
-            if (/\s(итог|total)$/i.test(first)) return; // «Самаркандская область Итог»
-            if (cols.region === undefined) return void pivot.push({ r, vals, name, total: sum });
-            // в табличной сводной повторяющиеся подписи пустые: строка продолжает точку из строки выше
-            if (cols.sku !== undefined && cols.region !== undefined) {
-              const keys = ['name', 'code', 'legal', 'address', 'channel'].map(f => cols[f]).filter(c => c !== undefined);
-              if (lastRow && !name && (cols.code === undefined || !clean(r[cols.code]))) for (const c of keys) r[c] = lastRow[c];
-              lastRow = r;
-            }
-            // регион в сводной подписан только в первой строке группы
-            const own = clean(r[cols.region]);
-            if (own) lastRegion = own;
-            return add(r, vals, placeOr(own || lastRegion));
+            if (subtotal) return; // «Самаркандская область Итог»
+            vals.forEach(v => { if (v[2] && !filled[v[1]]?.includes(b)) (filled[v[1]] ||= []).push(b); });
+            if (cols.region === undefined && cols.sku === undefined) return void pivot.push({ r, vals, name, total: sum });
+            flat.push({ r, vals });
+            return;
           }
           if (total) return;
           const d = parseDate(r[cols.date]);
@@ -455,9 +475,32 @@ window.SalesImport = (() => {
           if (y && y !== year) { otherYear++; return; }
           add(r, [['amount', d.m, av], ['qty', d.m, qv]], cols.region === undefined ? null : placeOr(r[cols.region]));
         });
-        for (const x of splitRegions(pivot) || pivot) add(x.r, x.vals, x.region === undefined ? null : placeOr(x.region));
+        const nested = splitNested(pivot);
+        // регионов в столбце точки нет, зато есть отдельный столбец ID: это обычная таблица или сводная с полями в разных столбцах
+        if (!nested && cols.code !== undefined) flat.push(...pivot);
+        else for (const x of nested || pivot) add(x.r, x.vals, x.region === undefined ? null : placeOr(x.region), x);
+        // Сводная с полями в разных столбцах: повторяющиеся подписи пустые, а в виде «структуры» над строками
+        // группы стоит ещё и её итог. Тогда в строке с первой подписью последняя всегда пустая
+        const labels = ['name', 'code', 'region', 'sku'].map(f => cols[f]).filter(c => c !== undefined).sort((a, b) => a - b);
+        const first = labels[0], deepest = labels[labels.length - 1], has1 = (r, c) => c !== undefined && !!clean(r[c]);
+        const outline = labels.length > 1 && flat.some(x => has1(x.r, deepest)) && flat.every(x => !has1(x.r, first) || !has1(x.r, deepest));
+        const info = ['name', 'legal', 'address', 'channel'].map(f => cols[f]).filter(c => c !== undefined);
+        const last = {};
+        for (const { r, vals } of flat) {
+          const leaf = !outline || has1(r, deepest);
+          if (!has1(r, cols.name) && deepest !== cols.name) {
+            // строка продолжает точку из строки выше; свой ID, если он есть, остаётся
+            for (const c of info) if (!has1(r, c)) r[c] = last[c];
+            if (cols.code !== undefined && cols.code !== deepest && !has1(r, cols.code)) r[cols.code] = last[cols.code];
+          } else if (outline && cols.code !== undefined && cols.code !== deepest && !has1(r, cols.code)) r[cols.code] = last[cols.code];
+          for (const c of [cols.region, cols.sku]) if (c !== undefined && c !== deepest && !has1(r, c)) r[c] = last[c];
+          for (const c of [...info, ...labels]) if (has1(r, c)) last[c] = r[c];
+          if (leaf) add(r, vals, cols.region === undefined ? null : placeOr(clean(r[cols.region]) || last[cols.region]));
+        }
       }
     }
+    const twice = filled.findIndex(x => x?.length > 1);
+    if (twice >= 0) throw new Error(`В выбранных файлах повторяется один и тот же месяц (${twice + 1}): ${filled[twice].map(x => `«${books[x].file}»`).join(' и ')}. Продажи сложились бы вместе. Загружайте файлы за разные годы по одному.`);
     onProgress?.(read);
     if (!out.size && otherYear) throw new Error(`В этом файле продажи за другой год, а здесь загружается ${year}. Выберите другой файл.`);
     if (!out.size) throw new Error(`Не нашёл продаж за ${year} год. Проверьте выбранные столбцы.`);
@@ -466,15 +509,17 @@ window.SalesImport = (() => {
     if (grand !== null) {
       let got = 0;
       for (const o of out.values()) for (const k of ['amount', 'qty']) for (const v of o[k]) got += v;
-      if (Math.abs(got - grand) > 1) notes.push(`Не сходится: «Общий итог» в файле ${n(Math.round(grand))}, а посчитано ${n(Math.round(got))}. Не загружайте и проверьте файл.`);
+      mismatch = Math.abs(got - grand) > 1;
+      if (mismatch) notes.push(`Не сходится: «Общий итог» в файле ${n(Math.round(grand))}, а посчитано ${n(Math.round(got))}. Не загружайте и проверьте файл.`);
     }
     if (![...out.values()].some(o => o.region)) notes.push('Региона в файле нет: разбивки по регионам не будет.');
-    if (map.sku === undefined) notes.push('Столбца SKU в файле нет: продаж по SKU не будет.');
-    if (map.code === undefined) notes.push('Столбца ID в файле нет: ID точек не будет, точки различаются по названию.');
+    if (![...out.values()].some(o => Object.keys(o.sku).length)) notes.push('Столбца SKU в файле нет: продаж по SKU не будет.');
+    if (![...out.values()].some(o => o.code)) notes.push('Столбца ID в файле нет: ID точек не будет, точки различаются по названию.');
+    if (year === 2025 && ![...out.values()].some(o => o.pair[0] || o.pair[1])) notes.push('В файле нет найденных пар старых и новых ID: если они не загружались раньше, точки двух лет соединятся только по ID и одинаковому названию.');
     if (otherYear) notes.push(`Строк за другие годы (не вошли): ${n(otherYear)}`);
     if (noDate) notes.push(`Строк без понятной даты (не вошли): ${n(noDate)}`);
     if (noName) notes.push(`Строк без названия точки (не вошли): ${n(noName)}`);
-    return { out, notes, hasChannel: map.channel !== undefined,
+    return { out, notes, mismatch, hasChannel: map.channel !== undefined,
       metrics: { amount: has('amount') ? 'Сумма, сум' : null, qty: has('qty') ? (wide ? pre.unit?.key === 'qty' && pre.unit.label : /^su$/i.test(nameOf.qty) && 'SU') || 'Кол-во, шт' : null },
       channels: [...channels].map(([name, count]) => ({ name, count, horeca: HORECA.test(name) })).sort((a, b) => b.count - a.count) };
   }
