@@ -647,12 +647,14 @@ const screens = {
       <h2>⚔️ Musketeer team</h2><p class="sub">Выберите вид работы</p>
       <button class="row" id="v"><span class="ico">🧊</span><span class="t">Visibility<small>Холодильники в торговых точках</small></span><span class="arr">›</span></button>
       <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
+      <button class="row" id="h5"><span class="ico"><img src="img/icon-h5.webp" alt=""></span><span class="t">H5<small>Мои KPI: пять показателей</small></span><span class="arr">›</span></button>
       <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>
       <button class="row" id="sales"><span class="ico">📈</span><span class="t">Sales 2026<small>Продажи по точкам Хореки: год и месяцы</small></span><span class="arr">›</span></button>
       <button class="row" id="smp"><span class="ico"><img src="img/icon-sampling.webp" alt=""></span><span class="t">Sampling<small>Остаток продукта, приход и списания на эвенты</small></span><span class="arr">›</span></button>
       <button class="banner-btn" id="cb" style="margin-top:12px"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
+    el.querySelector('#h5').onclick = () => go('h5');
     el.querySelector('#sap').onclick = () => go('sap');
     el.querySelector('#sales').onclick = () => go('sales');
     el.querySelector('#smp').onclick = () => go('sampling');
@@ -1122,6 +1124,61 @@ const screens = {
     };
   },
 
+  // H5: личный дашборд KPI. Продажи сервер берёт из Sales 2026 по точкам, закреплённым за сотрудником
+  async h5(el) {
+    el.innerHTML = '<div class="h5-head"><img src="img/icon-h5.webp" alt="HI 5"></div><div id="hb"><div class="card">Загрузка…</div></div>';
+    const box = el.querySelector('#hb'), r = await salesApi('/api/h5', {});
+    if (!r.ok) { box.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const s = r.saved;
+    box.innerHTML = s ? `
+      <div class="s-h">${esc(h5Period(s.month, r.year))} · KPI обновлены ${ruDate(s.updatedAt.slice(0, 10))}</div>
+      ${H5_KPIS.map(k => h5Card(k, s.kpi[k.id], r.sales)).join('')}
+      <button class="btn" id="hu">📥 Обновить KPI</button>`
+      : `<div class="card"><b>Ваш дашборд KPI</b><p class="cmp-note">Загрузите файл KPI, и здесь появятся пять показателей: ${H5_KPIS.map(k => k.name).join(', ')}. Дашборд виден только вам.</p></div>
+      <button class="btn" id="hu">📥 Загрузить KPI</button>`;
+    box.querySelector('#hu').onclick = () => go('h5Import', { unit: r.sales.unit, year: r.year });
+  },
+
+  // Загрузка KPI: файл читается на устройстве, сотрудник проверяет числа и сохраняет
+  h5Import(el, { unit, year }) {
+    el.innerHTML = `<h2>📥 Загрузить KPI</h2><p class="sub">Excel (.xlsx) или CSV. После чтения файла проверьте числа.</p>
+      <label class="upload" id="fl"><span class="ico">📄</span><span class="t">Выбрать файл<small>План и факт по пяти показателям</small></span><input type="file"></label>
+      <div id="hf"></div>`;
+    const $ = s => el.querySelector(s), input = $('#fl input');
+    input.onchange = async () => {
+      const file = input.files[0]; if (!file) return;
+      $('#fl').classList.add('done'); $('#fl .t').firstChild.textContent = file.name;
+      $('#hf').innerHTML = '<div class="card">Читаю файл…</div>';
+      try { drawForm(file.name, await H5Import.read(file)); }
+      catch (e) { console.error(e); $('#hf').innerHTML = `<div class="card">⚠️ ${esc(e.message || e)}</div>`; }
+    };
+    const drawForm = (file, { kpi, month }) => {
+      const missing = H5_KPIS.filter(k => !kpi[k.id]), v = x => (x ?? '');
+      $('#hf').innerHTML = `
+        ${missing.length ? `<div class="card">⚠️ Не нашёл в файле: ${missing.map(k => k.name).join(', ')}. Впишите числа вручную или оставьте пустыми.</div>` : ''}
+        <div class="card"><div class="field" style="margin:0"><label>Период KPI</label><select id="hm"><option value="">${esc(h5Period(null, year))}</option>${MONTHS.map((n, m) => `<option value="${m}"${m === month ? ' selected' : ''}>${n} ${year}</option>`).join('')}</select></div></div>
+        ${H5_KPIS.map(k => { const x = kpi[k.id] || {}, u = k.id === 'sales' ? unit : x.unit; return `<div class="card"><b>${k.icon} ${k.name}</b><div class="h5-in">
+          <div><label>План${u ? ', ' + esc(u) : ''}</label><input inputmode="decimal" data-k="${k.id}" data-f="plan" value="${v(x.plan)}"></div>
+          ${k.id === 'sales' ? '<div class="cmp-note">Факт считается сам из Sales 2026 по вашим точкам</div>' : `<div><label>Факт${u ? ', ' + esc(u) : ''}</label><input inputmode="decimal" data-k="${k.id}" data-f="fact" value="${v(x.fact)}"></div>`}</div></div>`; }).join('')}
+        <button class="btn" id="hs">Сохранить KPI</button>`;
+      $('#hs').onclick = async () => {
+        const out = {};
+        for (const i of $('#hf').querySelectorAll('[data-k]')) {
+          const s = i.value.replace(/[\s\u00a0\u202f%]/g, '').replace(',', '.');
+          if (s && !/^\d+(\.\d+)?$/.test(s)) { i.focus(); return toast('Введите число'); }
+          (out[i.dataset.k] ??= { unit: kpi[i.dataset.k]?.unit || '' })[i.dataset.f] = s ? +s : null;
+        }
+        const btn = $('#hs'); btn.disabled = true; btn.textContent = 'Сохраняем…';
+        const m = $('#hm').value, r = await salesApi('/api/h5', { action: 'save', kpi: out, month: m === '' ? null : +m, file });
+        btn.disabled = false; btn.textContent = 'Сохранить KPI';
+        tg?.HapticFeedback?.notificationOccurred(r.ok ? 'success' : 'error');
+        if (!r.ok) return toast(r.error || 'Не удалось сохранить');
+        toast('KPI сохранены');
+        if (el.isConnected) back();
+      };
+    };
+  },
+
   // SAP Analytics Cloud: открывается в браузере телефона (нужен корпоративный вход)
   sap(el) {
     el.innerHTML = `
@@ -1287,6 +1344,21 @@ const smpEvents = ops => {
 };
 const smpRow = o => `<button class="row" data-op="${esc(o.id)}"><span class="t">${esc(o.type === 'out' ? o.event : 'Приход')}<small>${ruDate(o.date)} · ${esc(o.type === 'out' ? o.responsible : o.userName)}</small></span><b class="s-val ${o.type === 'out' ? 'cmp-bad' : 'cmp-good'}">${o.type === 'out' ? '−' : '+'}${salesNum(o.qty)}</b></button>`;
 const smpBind = (box, ops) => box.querySelectorAll('[data-op]').forEach(b => b.onclick = () => go('samplingOp', { o: ops.find(o => o.id === b.dataset.op) }));
+
+// ---------- H5: KPI ----------
+const h5Period = (month, year) => (month === null ? `Весь ${year} год` : `${MONTHS[month]} ${year}`);
+const h5Card = (k, { plan, fact, unit }, sales) => {
+  const isSales = k.id === 'sales', u = isSales ? sales.unit : unit, val = n => salesNum(n) + (u === '%' ? '%' : u ? ' ' + esc(u) : '');
+  if (isSales) fact = sales.state === 'ok' ? sales.fact : null;
+  const pct = plan > 0 && fact !== null ? Math.floor(fact / plan * 100 + 1e-9) : null;
+  const note = !isSales ? '' : sales.state === 'noids' ? 'За вами ещё не закреплены ID точек. Когда их закрепят, продажи появятся здесь сами.'
+    : sales.state === 'nosales' ? 'Файл Sales 2026 ещё не загружен.'
+    : `Из Sales 2026 по вашим точкам: ${sales.outlets}${sales.found < sales.outlets ? `, без продаж в файле: ${sales.outlets - sales.found}` : ''}. Обновлено ${ruDate(sales.updatedAt.slice(0, 10))}.`;
+  return `<div class="card h5-kpi"><div class="h5-top"><span>${k.icon} ${k.name}</span><b>${pct === null ? '—' : pct.toLocaleString('ru-RU') + '%'}</b></div>
+    <div class="h5-bar"><i style="width:${Math.min(100, pct || 0)}%"></i></div>
+    <div class="h5-nums"><span>Факт: <b>${fact === null ? 'нет данных' : val(fact)}</b></span><span>План: <b>${plan === null ? 'не задан' : val(plan)}</b></span></div>
+    ${pct >= 100 ? '<div class="h5-done">✓ План выполнен</div>' : ''}${note ? `<p class="cmp-note">${note}</p>` : ''}</div>`;
+};
 
 // ---------- Сравнение 2025 и 2026 ----------
 const CMP_CATS = [
