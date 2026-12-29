@@ -122,6 +122,16 @@ textarea { min-height: 80px; resize: vertical; }
   content: ''; position: absolute; left: 50%; top: 55%; width: 86vw; max-width: 520px; aspect-ratio: 700 / 618;
   transform: translate(-50%, -50%); background: url(img/bg-logo.png) center / contain no-repeat; opacity: .09;
 }
+/* главная: металлический блик, синий с серебром */
+[data-screen="home"] .bg {
+  background:
+    repeating-linear-gradient(155deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px),
+    linear-gradient(155deg, #0b1f4d 0%, #1b459c 20%, #8ea6c9 34%, #eef2f7 43%, #b4c2d6 51%, #1f4fae 66%, #123079 78%, #9fb1cb 91%, #eef2f7 100%);
+}
+[data-screen="home"] .hero {
+  background: linear-gradient(135deg, rgba(11,31,77,.82), rgba(27,69,156,.72));
+  border-color: rgba(255,255,255,.45);
+}
 .snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .snow i {
   position: absolute; top: -20px; color: #fff; font-style: normal; opacity: .55;
