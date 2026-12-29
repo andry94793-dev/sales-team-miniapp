@@ -34,6 +34,7 @@ function render() {
   const { name, params } = stack[stack.length - 1];
   window.scrollTo(0, 0);
   app.innerHTML = '';
+  document.body.dataset.screen = name; // у главной свой фон
   const el = document.createElement('div');
   el.className = 'screen';
   screens[name](el, params);
@@ -648,7 +649,7 @@ const screens = {
       <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
       <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>
       <button class="row" id="sales"><span class="ico">📈</span><span class="t">Sales 2026<small>Продажи по точкам Хореки: год и месяцы</small></span><span class="arr">›</span></button>
-      <button class="row" id="smp"><span class="ico">🥫</span><span class="t">Sampling<small>Остаток продукта, приход и списания на эвенты</small></span><span class="arr">›</span></button>
+      <button class="row" id="smp"><span class="ico"><img src="img/icon-sampling.webp" alt=""></span><span class="t">Sampling<small>Остаток продукта, приход и списания на эвенты</small></span><span class="arr">›</span></button>
       <button class="banner-btn" id="cb" style="margin-top:12px"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
