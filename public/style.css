@@ -329,3 +329,13 @@ button.cmp-row.on > span { font-weight: 700; }
 .ev-stats em { font-style: normal; font-weight: 700; }
 .cmp-info p { margin: 4px 0; overflow-wrap: anywhere; }
 summary { cursor: pointer; }
+
+/* Sampling */
+.smp-bal { text-align: center; }
+.smp-bal > span { color: var(--hint); font-size: 14px; }
+.smp-bal > b { display: block; font-size: 48px; line-height: 1.1; color: #db0a40; font-variant-numeric: tabular-nums; }
+.smp-bal p { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid rgba(127,127,127,.15); font-size: 13px; color: var(--hint); }
+.smp-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.smp-act .btn { margin: 0; padding: 15px 6px; font-size: 15px; }
+.smp-act .out { background: #db0a40; color: #fff; }
+.smp-del { background: var(--card); color: #dc2626; }
