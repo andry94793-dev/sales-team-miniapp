@@ -648,12 +648,133 @@ const screens = {
       <button class="row" id="p"><span class="ico"><img src="img/icon-posm.png" alt=""></span><span class="t">POSM<small>Размещение рекламных материалов</small></span><span class="arr">›</span></button>
       <button class="row" id="sap"><span class="ico">📊</span><span class="t">SAP<small>Отчёты в SAP Analytics Cloud</small></span><span class="arr">↗</span></button>
       <button class="row" id="sales"><span class="ico">📈</span><span class="t">Sales 2026<small>Продажи по точкам Хореки: год и месяцы</small></span><span class="arr">›</span></button>
+      <button class="row" id="smp"><span class="ico">🥫</span><span class="t">Sampling<small>Остаток продукта, приход и списания на эвенты</small></span><span class="arr">›</span></button>
       <button class="banner-btn" id="cb" style="margin-top:12px"><img src="img/cocktail-banner.webp" alt="Cocktail Book"></button>`;
     el.querySelector('#v').onclick = () => go('fridges', { team: 'musk' });
     el.querySelector('#p').onclick = () => go('posm');
     el.querySelector('#sap').onclick = () => go('sap');
     el.querySelector('#sales').onclick = () => go('sales');
+    el.querySelector('#smp').onclick = () => go('sampling');
     el.querySelector('#cb').onclick = () => go('cocktails');
+  },
+
+  // Sampling: остаток Red Bull Energy Drink, приход и отчёт, куда потрачен продукт
+  async sampling(el) {
+    el.innerHTML = '<h2>🥫 Sampling</h2><p class="sub">Red Bull Energy Drink</p><div id="sb"><div class="card">Загрузка…</div></div>';
+    const box = el.querySelector('#sb'), r = await salesApi('/api/sampling', {});
+    if (!r.ok) { box.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const outs = r.ops.filter(o => o.type === 'out'), ins = r.ops.filter(o => o.type === 'in'), evs = smpEvents(r.ops);
+    box.innerHTML = `
+      <div class="card smp-bal"><span>Остаток</span><b>${salesNum(r.balance)}</b><span>${smpCans(r.balance)}</span>
+        <p>Начальный ${salesNum(r.start)} · приход +${salesNum(r.totalIn)} · потрачено ${r.totalOut ? '−' : ''}${salesNum(r.totalOut)}</p></div>
+      <div class="smp-act"><button class="btn" id="si">📥 Записать приход</button><button class="btn out" id="so">📤 Списать на эвент</button></div>
+      <button class="row" id="se"><span class="ico">🎉</span><span class="t">Список эвентов<small>${evs.length ? `Эвентов: ${evs.length} · ${salesNum(r.totalOut)} ${smpCans(r.totalOut)}` : 'Пока нет списаний'}</small></span><span class="arr">›</span></button>
+      <div class="s-h">Куда потрачен продукт</div>
+      ${outs.slice(0, 10).map(smpRow).join('') || '<div class="card">Списаний пока нет. Они появятся здесь после первого эвента.</div>'}
+      ${outs.length > 10 ? `<div class="s-h">Показаны последние 10 из ${outs.length}. Все записи есть в списке эвентов.</div>` : ''}
+      ${ins.length ? `<details${ins.length <= 3 ? ' open' : ''}><summary class="s-h">Приход · записей: ${ins.length}</summary>${ins.map(smpRow).join('')}</details>` : ''}`;
+    box.querySelector('#si').onclick = () => go('samplingForm', { type: 'in' });
+    box.querySelector('#so').onclick = () => go('samplingForm', { type: 'out', balance: r.balance });
+    box.querySelector('#se').onclick = () => go('samplingEvents');
+    smpBind(box, r.ops);
+  },
+
+  // Запись прихода или списания
+  samplingForm(el, { type, balance }) {
+    const out = type === 'out', id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const me = user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '', req = '<span class="req">*</span>';
+    el.innerHTML = `<h2>${out ? '📤 Списать на эвент' : '📥 Записать приход'}</h2>
+      <p class="sub">${out ? `На остатке ${salesNum(balance)} ${smpCans(balance)}` : 'Количество прибавится к остатку'}</p>
+      ${out ? '<div id="bk"></div>' : ''}
+      <div class="card">
+        ${out ? `<div class="field"><label>Название эвента ${req}</label><input id="fe" maxlength="120" placeholder="Например, City Fest 2027"></div>` : ''}
+        <div class="field"><label>Количество банок ${req}</label><input id="fq" type="number" inputmode="numeric" min="1" step="1" placeholder="шт."></div>
+        ${out ? `<div class="field"><label>Ответственный ${req}</label><input id="fr" maxlength="100" value="${esc(me)}" placeholder="Имя и фамилия"></div>` : ''}
+        <div class="field"><label>Дата ${req}</label><input id="fd" type="date" max="${todayStr()}" value="${todayStr()}"></div>
+        <div class="field" style="margin:0"><label>Комментарий</label><textarea id="fc" maxlength="300"></textarea></div>
+      </div>
+      <button class="btn" id="fs">${out ? 'Списать' : 'Записать приход'}</button>`;
+    const $ = s => el.querySelector(s), val = s => $(s)?.value.trim() || '';
+    if (out) salesApi('/api/sampling', { action: 'booked' }).then(r => {
+      if (!r.ok || !r.events.length) return;
+      $('#bk').innerHTML = `<div class="s-h">Из раздела Events, нажмите, чтобы подставить:</div><div class="s-chips">${r.events.map((e, i) => `<button class="s-chip" data-e="${i}">${esc(e.title)}</button>`).join('')}</div>`;
+      $('#bk').querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
+        const e = r.events[+b.dataset.e]; $('#fe').value = e.title; $('#fd').value = e.date;
+        $('#bk').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+        tg?.HapticFeedback?.selectionChanged();
+      });
+    });
+    $('#fs').onclick = async () => {
+      const qty = val('#fq');
+      if (out && !val('#fe')) { $('#fe').focus(); return toast('Укажите название эвента'); }
+      if (!/^\d+$/.test(qty) || +qty < 1) { $('#fq').focus(); return toast('Укажите количество банок целым числом'); }
+      if (out && !val('#fr')) { $('#fr').focus(); return toast('Укажите ответственного'); }
+      if (!val('#fd')) return toast('Укажите дату');
+      const btn = $('#fs'), label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Сохраняем…';
+      const r = await salesApi('/api/sampling', { action: type, id, qty, date: val('#fd'), event: val('#fe'), responsible: val('#fr'), comment: val('#fc') });
+      btn.disabled = false; btn.textContent = label;
+      tg?.HapticFeedback?.notificationOccurred(r.ok ? 'success' : 'error');
+      if (!r.ok) return toast(r.error || 'Не удалось сохранить');
+      toast(`Записано. Остаток: ${salesNum(r.balance)} ${smpCans(r.balance)}`);
+      if (el.isConnected) back();
+    };
+  },
+
+  // Все эвенты и сколько банок на них ушло
+  async samplingEvents(el, params) {
+    params.q ??= '';
+    el.innerHTML = `<h2>🎉 Эвенты</h2><p class="sub">Сколько банок Red Bull Energy Drink потрачено</p>
+      <input type="search" class="s-search" placeholder="Название или ответственный" autocomplete="off"><div id="sl"><div class="card">Загрузка…</div></div>`;
+    const list = el.querySelector('#sl'), inp = el.querySelector('input'), r = await salesApi('/api/sampling', {});
+    if (!r.ok) { list.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const all = smpEvents(r.ops);
+    const draw = () => {
+      const q = params.q.trim().toLowerCase();
+      const shown = all.filter(e => !q || `${e.name} ${e.who.join(' ')}`.toLowerCase().includes(q)), total = shown.reduce((a, e) => a + e.qty, 0);
+      list.innerHTML = shown.length
+        ? `<div class="s-h">Эвентов: ${shown.length} · всего ${salesNum(total)} ${smpCans(total)}</div>` + shown.map((e, i) =>
+          `<button class="row" data-i="${i}"><span class="t">${esc(e.name)}<small>${ruDate(e.ops[0].date)} · ${esc(e.who.join(', '))}</small></span><b class="s-val">${salesNum(e.qty)} ${smpCans(e.qty)}</b></button>`).join('')
+        : `<div class="card">${q ? 'Ничего не нашлось.' : 'Пока нет эвентов со списаниями.'}</div>`;
+      list.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const e = shown[+b.dataset.i]; e.ops.length > 1 ? go('samplingEvent', { name: e.name }) : go('samplingOp', { o: e.ops[0] }); });
+    };
+    inp.value = params.q;
+    inp.oninput = () => { params.q = inp.value; draw(); };
+    draw();
+  },
+
+  // Эвент с несколькими списаниями
+  async samplingEvent(el, { name }) {
+    el.innerHTML = `<h2>🎉 ${esc(name)}</h2><div id="sl"><div class="card">Загрузка…</div></div>`;
+    const box = el.querySelector('#sl'), r = await salesApi('/api/sampling', {});
+    if (!r.ok) { box.innerHTML = `<div class="card">${esc(r.error || 'Не удалось загрузить')}</div>`; return; }
+    const e = smpEvents(r.ops).find(x => smpKey(x.name) === smpKey(name));
+    box.innerHTML = e ? `<div class="s-h">Всего ${salesNum(e.qty)} ${smpCans(e.qty)}</div>${e.ops.map(smpRow).join('')}` : '<div class="card">Списаний на этот эвент больше нет.</div>';
+    smpBind(box, r.ops);
+  },
+
+  // Одна запись: подробности и отмена, если ошиблись
+  samplingOp(el, { o }) {
+    const out = o.type === 'out';
+    el.innerHTML = `<h2>${out ? '🎉 ' + esc(o.event) : '📥 Приход'}</h2>
+      <div class="card ev-meta">
+        <div>🥫 Количество: <b>${out ? '−' : '+'}${salesNum(o.qty)} ${smpCans(o.qty)}</b></div>
+        <div>📅 Дата: <b>${ruDate(o.date)}</b></div>
+        ${out ? `<div>👤 Ответственный: <b>${esc(o.responsible)}</b></div>` : ''}
+        <div>✍️ Записал(а): <b>${esc(o.userName || '—')}</b></div>
+        ${o.comment ? `<div>💬 ${esc(o.comment)}</div>` : ''}
+      </div>
+      ${o.canCancel ? '<button class="btn smp-del">Отменить запись</button>' : ''}`;
+    const btn = el.querySelector('.smp-del');
+    if (btn) btn.onclick = async () => {
+      if (!await confirmDialog(`Отменить запись? ${salesNum(o.qty)} ${smpCans(o.qty)} ${out ? 'вернутся на остаток' : 'будут вычтены из остатка'}.`)) return;
+      btn.disabled = true;
+      const r = await salesApi('/api/sampling', { action: 'cancel', id: o.id });
+      btn.disabled = false;
+      if (!r.ok) return toast(r.error || 'Не удалось отменить');
+      toast(`Запись отменена. Остаток: ${salesNum(r.balance)} ${smpCans(r.balance)}`);
+      if (el.isConnected) back();
+    };
   },
 
   // Sales 2026: поиск точки. params хранит запрос и период, чтобы они остались после «Назад»
@@ -1149,6 +1270,22 @@ const salesValue = (o, { metric, month }) => {
 };
 const salesMetricSwitch = (metrics, on) => `<div class="s-chips">${['amount', 'qty'].map(k =>
   `<button class="s-chip${k === on ? ' on' : ''}" data-k="${k}">${esc(metrics[k])}</button>`).join('')}</div>`;
+
+// ---------- Sampling ----------
+const smpCans = n => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? 'банка' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'банки' : 'банок'; };
+const smpKey = s => String(s).toLowerCase().replace(/ё/g, 'е');
+// Списания, собранные по эвентам (регистр букв не важен), свежие сверху
+const smpEvents = ops => {
+  const map = new Map();
+  ops.filter(o => o.type === 'out').forEach(o => {
+    const e = map.get(smpKey(o.event)) || { name: o.event, qty: 0, who: [], ops: [] };
+    e.qty += o.qty; e.ops.push(o); if (!e.who.includes(o.responsible)) e.who.push(o.responsible);
+    map.set(smpKey(o.event), e);
+  });
+  return [...map.values()];
+};
+const smpRow = o => `<button class="row" data-op="${esc(o.id)}"><span class="t">${esc(o.type === 'out' ? o.event : 'Приход')}<small>${ruDate(o.date)} · ${esc(o.type === 'out' ? o.responsible : o.userName)}</small></span><b class="s-val ${o.type === 'out' ? 'cmp-bad' : 'cmp-good'}">${o.type === 'out' ? '−' : '+'}${salesNum(o.qty)}</b></button>`;
+const smpBind = (box, ops) => box.querySelectorAll('[data-op]').forEach(b => b.onclick = () => go('samplingOp', { o: ops.find(o => o.id === b.dataset.op) }));
 
 // ---------- Сравнение 2025 и 2026 ----------
 const CMP_CATS = [
